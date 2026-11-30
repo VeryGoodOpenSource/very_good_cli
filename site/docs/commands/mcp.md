@@ -192,17 +192,17 @@ A tool call that succeeds returns a one-line summary and the command output as t
 
 A tool call that fails returns `isError: true` with a single text content holding its JSON payload, so an agent can pick a recovery strategy without parsing the command output:
 
-| Field                   | Description                                                                                   |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `status`                | `partial_failure` when the command printed output before failing, otherwise `failure`.        |
-| `failureType`           | The bucket of the failure, which tells whether a retry can help.                              |
-| `failureReason`         | The specific cause of the failure.                                                            |
-| `attemptedAction`       | The `tool`, the `command` it ran, and the `directory` and `arguments` of the call when given. |
-| `reason`                | A human-readable failure cause, such as `failed with exit code 70.`                           |
-| `test`                  | `test` only: what the test run recorded. See [Test results](#test-results).                   |
+| Field                   | Description                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| `status`                | `partial_failure` when the command printed output before failing, otherwise `failure`.               |
+| `failureType`           | The bucket of the failure, which tells whether a retry can help.                                     |
+| `failureReason`         | The specific cause of the failure.                                                                   |
+| `attemptedAction`       | The `tool`, the `command` it ran, and the `directory` and `arguments` of the call when given.        |
+| `reason`                | A human-readable failure cause, such as `failed with exit code 70.`                                  |
+| `test`                  | `test` only: what the test run recorded. See [Test results](#test-results).                          |
 | `licenses`              | `packages_check_licenses` only: the dependencies it banned. See [License results](#license-results). |
-| `partialResults`        | The output the command printed before failing, when any.                                      |
-| `alternativeApproaches` | Recovery suggestions for the `failureReason`.                                                 |
+| `partialResults`        | The output the command printed before failing, when any.                                             |
+| `alternativeApproaches` | Recovery suggestions for the `failureReason`.                                                        |
 
 Arguments that do not match a tool's input schema fail the same way, with a `validation` type and an `invalid_input` reason, before any command runs.
 
@@ -360,7 +360,9 @@ A banned license:
   "reason": "failed with exit code 78.",
   "licenses": {
     "banned": 1,
-    "bannedDependencies": [{ "package": "very_good_test_runner", "licenses": ["MIT"] }]
+    "bannedDependencies": [
+      { "package": "very_good_test_runner", "licenses": ["MIT"] }
+    ]
   },
   "partialResults": "…",
   "alternativeApproaches": ["…"]
