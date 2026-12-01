@@ -56,7 +56,7 @@ void Function() withRunner(
         packageName: any(named: 'packageName'),
         currentVersion: any(named: 'currentVersion'),
       ),
-    ).thenAnswer((_) => Future.value(true));
+    ).thenAnswer((_) => Future.syncValue(true));
 
     when(() => pubUpdater.getLatestVersion(any()))
         .thenAnswer((_) async => '1.0.0');
