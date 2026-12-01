@@ -6,7 +6,9 @@ import 'package:dart_mcp/server.dart';
 import 'package:mason/mason.dart' show ExitCode, Logger;
 import 'package:test/test.dart';
 import 'package:very_good_cli/src/cli/cli.dart';
-import 'package:very_good_cli/src/mcp/tool_run.dart';
+import 'package:very_good_cli/src/commands/packages/commands/check/commands/commands.dart';
+import 'package:very_good_cli/src/mcp/runner/models/models.dart';
+import 'package:very_good_cli/src/mcp/runner/tool_run.dart';
 
 void main() {
   group(ToolRun, () {
@@ -114,10 +116,10 @@ void main() {
       });
     });
 
-    group('resultForException', () {
+    group('resultForError', () {
       test('maps a UsageException to a validation failure', () {
         final result = withStderr(
-          () => run.resultForException(
+          () => run.resultForError(
             UsageException('bad flag', 'usage'),
             StackTrace.empty,
           ),
@@ -136,14 +138,14 @@ void main() {
       test('maps an unknown exception to a business failure', () {
         final stackTrace = StackTrace.current;
         final result = withStderr(
-          () => run.resultForException(Exception('boom'), stackTrace),
+          () => run.resultForError(Exception('boom'), stackTrace),
         );
 
         expect(
           jsonOf(result),
           allOf(
             containsPair('failureType', 'business'),
-            containsPair('reason', 'threw an exception: Exception: boom'),
+            containsPair('reason', 'threw an error: Exception: boom'),
           ),
         );
         expect(
@@ -155,19 +157,43 @@ void main() {
       test('maps a bad input exception to a validation failure', () {
         final stackTrace = StackTrace.current;
         final result = withStderr(
-          () => run.resultForException(
-            const FormatException('bad yaml'),
-            stackTrace,
-          ),
+          () =>
+              run.resultForError(const FormatException('bad yaml'), stackTrace),
         );
 
         expect(
           jsonOf(result),
           allOf(
             containsPair('failureType', 'validation'),
+            containsPair('reason', 'threw an error: FormatException: bad yaml'),
+          ),
+        );
+        expect(
+          stderrBuffer.toString(),
+          contains('[very_good_mcp] Stack trace: $stackTrace'),
+        );
+      });
+
+      test('maps an error that is not an exception to a business failure', () {
+        // mason throws a StateError when a command prompts without a terminal
+        // attached; it must come back as a structured failure, not escape.
+        final stackTrace = StackTrace.current;
+        final result = withStderr(
+          () => run.resultForError(
+            StateError('No terminal attached to stdout.'),
+            stackTrace,
+          ),
+        );
+
+        expect(result.isError, isTrue);
+        expect(
+          jsonOf(result),
+          allOf(
+            containsPair('failureType', 'business'),
+            containsPair('failureReason', 'check_failed'),
             containsPair(
               'reason',
-              'threw an exception: FormatException: bad yaml',
+              'threw an error: Bad state: No terminal attached to stdout.',
             ),
           ),
         );
@@ -180,7 +206,7 @@ void main() {
       test('maps a network exception to a transient failure', () {
         final stackTrace = StackTrace.current;
         final result = withStderr(
-          () => run.resultForException(
+          () => run.resultForError(
             const SocketException('connection refused'),
             stackTrace,
           ),
@@ -327,10 +353,105 @@ void main() {
         );
       });
 
+      group('license check', () {
+        const bannedDependencies = {
+          'foo': {'MIT'},
+        };
+
+        Future<CallToolResult> resultForLicenseCheck({
+          bool banned = true,
+        }) async {
+          await run.capture((_) async {
+            if (banned) {
+              LicenseCheckRecorder.current!.recordBannedDependencies(
+                bannedDependencies,
+              );
+            }
+            return ExitCode.config.code;
+          });
+          return withStderr<CallToolResult>(
+            () => run.resultFor(ExitCode.config.code),
+          );
+        }
+
+        test('records the license check of each run apart', () async {
+          final recorders = <LicenseCheckRecorder?>[];
+          Future<int> command(Logger _) async {
+            recorders.add(LicenseCheckRecorder.current);
+            return ExitCode.success.code;
+          }
+
+          await run.capture(command);
+          await run.capture(command);
+          await ToolRun(
+            toolName: 'packages_check_licenses',
+            commandString: 'very_good packages check licenses',
+            directory: null,
+            requestArguments: null,
+          ).capture(command);
+
+          expect(recorders, everyElement(isNotNull));
+          expect(recorders[0], same(recorders[1]));
+          expect(recorders[0], isNot(same(recorders[2])));
+        });
+
+        test('is a business failure with a license_banned reason when the '
+            'license check recorded banned dependencies', () async {
+          final result = await resultForLicenseCheck();
+
+          expect(
+            jsonOf(result),
+            allOf(
+              containsPair('failureType', 'business'),
+              containsPair('failureReason', 'license_banned'),
+              containsPair('reason', 'failed with exit code 78.'),
+              containsPair(
+                'alternativeApproaches',
+                ToolFailureReason.licenseBanned.alternativeApproaches,
+              ),
+            ),
+          );
+          expect(
+            stderrBuffer.toString(),
+            contains('[very_good_mcp] "test" business error:'),
+          );
+        });
+
+        test('comes with the banned dependencies of the license check', () {
+          expect(
+            resultForLicenseCheck().then(jsonOf),
+            completion(
+              containsPair('licenses', {
+                'banned': 1,
+                'bannedDependencies': [
+                  {
+                    'package': 'foo',
+                    'licenses': ['MIT'],
+                  },
+                ],
+              }),
+            ),
+          );
+        });
+
+        test('is invalid_input when the license check recorded nothing', () {
+          expect(
+            resultForLicenseCheck(banned: false).then(jsonOf),
+            completion(
+              allOf(
+                containsPair('failureType', 'validation'),
+                containsPair('failureReason', 'invalid_input'),
+                isNot(contains('licenses')),
+              ),
+            ),
+          );
+        });
+      });
+
       test('follows the exception the command threw', () {
         final reasons = withStderr(
           () => [
-            for (final exception in <Exception>[
+            for (final error in <Object>[
               UsageException('bad flag', 'usage'),
               const FormatException('bad yaml'),
               const PathAccessException(
@@ -340,8 +461,9 @@ void main() {
               ),
               const SocketException('connection refused'),
               Exception('Invalid SDK hash'),
+              StateError('No terminal attached'),
             ])
-              reasonOf(run.resultForException(exception, StackTrace.empty)),
+              reasonOf(run.resultForError(error, StackTrace.empty)),
           ],
         );
 
@@ -352,6 +474,7 @@ void main() {
             'invalid_input',
             'permission_denied',
             'tool_crash',
+            'check_failed',
             'check_failed',
           ]),
         );

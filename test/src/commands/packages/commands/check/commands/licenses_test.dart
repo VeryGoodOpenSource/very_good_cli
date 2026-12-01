@@ -1002,6 +1002,67 @@ and limitations under the License.''');
         }),
       );
 
+      test(
+        'records the banned dependencies into the current recorder',
+        withRunner((commandRunner, logger, pubUpdater, printLogs) async {
+          File(path.join(tempDirectory.path, pubspecLockBasename))
+              .writeAsStringSync(_validPubspecLockContent);
+
+          when(() => logger.progress(any())).thenReturn(progress);
+
+          when(() => packageConfig.packages)
+              .thenReturn({veryGoodTestRunnerConfigPackage});
+          when(() => detectorResult.matches).thenReturn([mitLicenseMatch]);
+
+          final recorder = LicenseCheckRecorder();
+          final result = await LicenseCheckRecorder.runZoned(
+            () => commandRunner.run([
+              ...commandArguments,
+              allowedArgument,
+              'BSD',
+              tempDirectory.path,
+            ]),
+            recorder: recorder,
+          );
+
+          expect(result, ExitCode.config.code);
+          expect(
+            recorder.bannedDependencies,
+            equals({
+              'very_good_test_runner': {'MIT'},
+            }),
+          );
+        }),
+      );
+
+      test(
+        'records nothing when every license is allowed',
+        withRunner((commandRunner, logger, pubUpdater, printLogs) async {
+          File(path.join(tempDirectory.path, pubspecLockBasename))
+              .writeAsStringSync(_validPubspecLockContent);
+
+          when(() => logger.progress(any())).thenReturn(progress);
+
+          when(() => packageConfig.packages)
+              .thenReturn({veryGoodTestRunnerConfigPackage});
+          when(() => detectorResult.matches).thenReturn([mitLicenseMatch]);
+
+          final recorder = LicenseCheckRecorder();
+          final result = await LicenseCheckRecorder.runZoned(
+            () => commandRunner.run([
+              ...commandArguments,
+              allowedArgument,
+              'MIT',
+              tempDirectory.path,
+            ]),
+            recorder: recorder,
+          );
+
+          expect(result, ExitCode.success.code);
+          expect(recorder.bannedDependencies, isNull);
+        }),
+      );
+
       group('reports', () {
         test(
           'when a single license is not allowed',
@@ -1190,6 +1251,39 @@ and limitations under the License.''');
           ]);
 
           expect(result, ExitCode.config.code);
+        }),
+      );
+
+      test(
+        'records the banned dependencies into the current recorder',
+        withRunner((commandRunner, logger, pubUpdater, printLogs) async {
+          File(path.join(tempDirectory.path, pubspecLockBasename))
+              .writeAsStringSync(_validPubspecLockContent);
+
+          when(() => logger.progress(any())).thenReturn(progress);
+
+          when(() => packageConfig.packages)
+              .thenReturn({veryGoodTestRunnerConfigPackage});
+          when(() => detectorResult.matches).thenReturn([bsdLicenseMatch]);
+
+          final recorder = LicenseCheckRecorder();
+          final result = await LicenseCheckRecorder.runZoned(
+            () => commandRunner.run([
+              ...commandArguments,
+              forbiddenArgument,
+              'BSD',
+              tempDirectory.path,
+            ]),
+            recorder: recorder,
+          );
+
+          expect(result, ExitCode.config.code);
+          expect(
+            recorder.bannedDependencies,
+            equals({
+              'very_good_test_runner': {'BSD'},
+            }),
+          );
         }),
       );
 
@@ -1808,6 +1902,73 @@ and limitations under the License.''');
           ]);
 
           verify(() => logger.warn(any())).called(1);
+          verify(
+            () => progress.complete(
+              '''Retrieved 1 license from 1 package of type: MIT (1).''',
+            ),
+          ).called(1);
+
+          expect(result, equals(ExitCode.success.code));
+        }),
+      );
+
+      test(
+        '''warns and falls back to the lock file classification when the workspace-root pubspec is unparseable''',
+        withRunner((commandRunner, logger, pubUpdater, printLogs) async {
+          File(path.join(tempDirectory.path, 'pubspec.yaml'))
+              .writeAsStringSync('{{{ not valid yaml');
+          File(path.join(tempDirectory.path, pubspecLockBasename))
+              .writeAsStringSync(_validPubspecLockContent);
+
+          when(() => packageConfig.packages)
+              .thenReturn({veryGoodTestRunnerConfigPackage});
+          when(() => detectorResult.matches).thenReturn([mitLicenseMatch]);
+          when(() => logger.progress(any())).thenReturn(progress);
+
+          final result = await commandRunner.run([
+            ...commandArguments,
+            tempDirectory.path,
+          ]);
+
+          verify(
+            () => logger.warn(
+              '''Could not parse the workspace-root pubspec.yaml in ${tempDirectory.path}. Falling back to the lock file classification.''',
+            ),
+          ).called(1);
+          verify(
+            () => progress.complete(
+              '''Retrieved 1 license from 1 package of type: MIT (1).''',
+            ),
+          ).called(1);
+
+          expect(result, equals(ExitCode.success.code));
+        }),
+      );
+
+      test(
+        '''uses the lock file classification when the workspace list is empty''',
+        withRunner((commandRunner, logger, pubUpdater, printLogs) async {
+          File(path.join(tempDirectory.path, 'pubspec.yaml'))
+              .writeAsStringSync('''
+name: workspace_root
+environment:
+  sdk: ^3.11.0
+workspace: []
+''');
+          File(path.join(tempDirectory.path, pubspecLockBasename))
+              .writeAsStringSync(_validPubspecLockContent);
+
+          when(() => packageConfig.packages)
+              .thenReturn({veryGoodTestRunnerConfigPackage});
+          when(() => detectorResult.matches).thenReturn([mitLicenseMatch]);
+          when(() => logger.progress(any())).thenReturn(progress);
+
+          final result = await commandRunner.run([
+            ...commandArguments,
+            tempDirectory.path,
+          ]);
+
+          verifyNever(() => logger.warn(any()));
           verify(
             () => progress.complete(
               '''Retrieved 1 license from 1 package of type: MIT (1).''',

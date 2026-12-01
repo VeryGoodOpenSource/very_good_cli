@@ -12,7 +12,7 @@
 library spdx_license;
 
 /// {@template spdx_license}
-/// A list of all 741 SPDX licenses.
+/// A list of all 746 SPDX licenses.
 ///
 /// These have been automatically generated from the SPDX License brick.
 /// {@endtemplate}
@@ -95,6 +95,7 @@ enum SpdxLicense {
   $BSD_3_Clause_Tso._('BSD-3-Clause-Tso'),
   $BSD_3_Clause_acpica._('BSD-3-Clause-acpica'),
   $BSD_3_Clause_flex._('BSD-3-Clause-flex'),
+  $BSD_3_Clause_pos_unchanged._('BSD-3-Clause-pos-unchanged'),
   $BSD_4_Clause._('BSD-4-Clause'),
   $BSD_4_Clause_Shortened._('BSD-4-Clause-Shortened'),
   $BSD_4_Clause_UC._('BSD-4-Clause-UC'),
@@ -114,6 +115,7 @@ enum SpdxLicense {
   $BSD_ask_to_endorse._('BSD-ask-to-endorse'),
   $BSL_1_0._('BSL-1.0'),
   $BUSL_1_1._('BUSL-1.1'),
+  $BaKoMa._('BaKoMa'),
   $Baekmuk._('Baekmuk'),
   $Bahyph._('Bahyph'),
   $Barr._('Barr'),
@@ -349,6 +351,7 @@ enum SpdxLicense {
   $HPND_SMC._('HPND-SMC'),
   $HPND_UC._('HPND-UC'),
   $HPND_UC_export_US._('HPND-UC-export-US'),
+  $HPND_X11._('HPND-X11'),
   $HPND_doc._('HPND-doc'),
   $HPND_doc_sell._('HPND-doc-sell'),
   $HPND_export_US._('HPND-export-US'),
@@ -445,6 +448,7 @@ enum SpdxLicense {
   $MIT_advertising._('MIT-advertising'),
   $MIT_enna._('MIT-enna'),
   $MIT_feh._('MIT-feh'),
+  $MIT_kdevelop_ideal._('MIT-kdevelop-ideal'),
   $MIT_open_group._('MIT-open-group'),
   $MIT_testregex._('MIT-testregex'),
   $MITNFA._('MITNFA'),
@@ -559,6 +563,7 @@ enum SpdxLicense {
   $OpenVision._('OpenVision'),
   $PADL._('PADL'),
   $PDDL_1_0._('PDDL-1.0'),
+  $PDL_Japan_1_0._('PDL-Japan-1.0'),
   $PHP_3_0._('PHP-3.0'),
   $PHP_3_01._('PHP-3.01'),
   $PPL._('PPL'),
