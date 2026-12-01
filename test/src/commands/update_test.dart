@@ -79,7 +79,7 @@ void main() {
             packageName: any(named: 'packageName'),
             versionConstraint: any(named: 'versionConstraint'),
           ),
-        ).thenAnswer((_) => Future.value(errorProcessResult));
+        ).thenAnswer((_) => Future.syncValue(errorProcessResult));
 
         final result = await commandRunner.run(['update']);
 
@@ -109,7 +109,7 @@ void main() {
             packageName: any(named: 'packageName'),
             versionConstraint: any(named: 'versionConstraint'),
           ),
-        ).thenAnswer((_) => Future.value(successProcessResult));
+        ).thenAnswer((_) => Future.syncValue(successProcessResult));
 
         when(() => logger.progress(any())).thenReturn(_MockProgress());
         final result = await commandRunner.run(['update']);

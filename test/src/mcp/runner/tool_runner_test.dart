@@ -443,7 +443,7 @@ void main() {
           callNumber++;
           return callNumber == 1
               ? sigintResponsive()
-              : Future.value(ExitCode.success.code);
+              : Future.syncValue(ExitCode.success.code);
         });
 
         final first = run(timeout: const Duration(milliseconds: 50));
