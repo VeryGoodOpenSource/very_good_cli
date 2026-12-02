@@ -126,6 +126,14 @@ dart fix --apply
 💡 **Note**: While the prerequisites above must be satisfied prior to having your pull request reviewed, the reviewer(s) may ask you to complete additional work, tests, or other changes before your pull request can be accepted.
 
 
+### Upgrading Flutter and Dart
+
+When the repository migrates to a new Flutter or Dart version, update every place that pins the version in the same pull request:
+
+- The SDK constraints in the `pubspec.yaml` files.
+- The Flutter and Dart versions used in the workflows under `.github/workflows/`.
+- `unicoder.yaml`: set the Flutter `version` under `sdks` to the new `major.minor` Flutter version (for example, `"3.50"`) so it matches the version used in CI.
+
 ### Release Process 🚀
 
 We use [`release-please-action`][release-please-action-link] to automate versioning and changelog generation, along with a GitHub workflow that automatically publish the CLI to pub.dev.
