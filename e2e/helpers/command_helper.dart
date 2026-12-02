@@ -57,9 +57,9 @@ void Function() withRunner(
         packageName: any(named: 'packageName'),
         currentVersion: any(named: 'currentVersion'),
       ),
-    ).thenAnswer((_) => Future.value(true));
+    ).thenAnswer((_) => Future.syncValue(true));
     when(() => pubUpdater.getLatestVersion(any()))
-        .thenAnswer((_) => Future.value('1.0.0'));
+        .thenAnswer((_) => Future.syncValue('1.0.0'));
 
     await runnerFn(commandRunner, logger, pubUpdater, printLogs, progressLogs);
   });
