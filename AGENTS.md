@@ -91,3 +91,10 @@ Templates use Mason for code generation. Each template has a bundle, a `Template
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (used by release-please for automated versioning)
 - `lib/src/version.dart` is auto-generated — do not edit manually
 
+## Upgrading Flutter and Dart
+
+When migrating the repository to a new Flutter or Dart version, update every place that pins the version in the same pull request:
+
+- The SDK constraints in the `pubspec.yaml` files.
+- The Flutter and Dart versions used in the workflows under `.github/workflows/`.
+- `unicoder.yaml`: set the Flutter `version` under `sdks` to the new `major.minor` Flutter version (for example, `"3.50"`) so it matches the version used in CI.
