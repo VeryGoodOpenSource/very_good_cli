@@ -184,6 +184,9 @@ class const VeryGoodCreateConfig({
   /// The template used to generate the project.
   final String? template,
 
+  /// The state management approach used by generated Flutter apps.
+  final String? stateManagement,
+
   /// Whether the generated project should resolve its dependencies from a
   /// parent Pub workspace.
   final bool? workspace,
@@ -202,6 +205,7 @@ class const VeryGoodCreateConfig({
     orgName,
     publishable,
     template,
+    stateManagement,
     workspace,
   ];
 }
