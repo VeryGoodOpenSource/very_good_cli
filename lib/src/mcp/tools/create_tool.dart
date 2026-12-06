@@ -99,6 +99,13 @@ class CreateTool(super.runner) extends VeryGoodTool {
               '(e.g. "com.example.my_app"). Only for flutter_app. '
               'Defaults to "<org_name>.<name>".',
         ),
+        'state_management': UntitledSingleSelectEnumSchema(
+          description:
+              'The state-management approach for flutter_app. Uses the '
+              'create.state_management configuration if set; otherwise '
+              'defaults to bloc.',
+          values: ['bloc', 'riverpod'],
+        ),
         'platforms': ListSchema(
           description:
               'The platforms to support (e.g. ["android", "ios"]). Only '
@@ -165,6 +172,8 @@ class CreateTool(super.runner) extends VeryGoodTool {
         ...arguments.option('org_name', '--org-name'),
         ...arguments.option('output_directory', '-o'),
         ...arguments.option('application_id', '--application-id'),
+        if (subcommand == 'flutter_app')
+          ...arguments.option('state_management', '--state-management'),
         ...arguments.multiOption('platforms', '--platforms'),
         ...arguments.flag('publishable', '--publishable'),
         if (_workspaceSubcommands.contains(subcommand))
