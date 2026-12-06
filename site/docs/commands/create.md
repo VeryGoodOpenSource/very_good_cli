@@ -79,10 +79,11 @@ create:
   org_name: com.very.good
   publishable: true
   template: core
+  state_management: riverpod
   workspace: true
 ```
 
-With the file above, running `very_good create flutter_app my_app` behaves the same as running `very_good create flutter_app my_app --desc 'A Very Good project.' --org-name com.very.good --publishable --template core`. You can still override any of these values on the command line, for example `very_good create flutter_app my_app --org-name com.example` to use a different org name for a single run.
+With the file above, running `very_good create flutter_app my_app` behaves the same as running `very_good create flutter_app my_app --desc 'A Very Good project.' --org-name com.very.good --publishable --template core --state-management riverpod`. Without a configured state-management choice or a `--state-management` option, the command prompts you to choose Bloc/Cubit or Riverpod (Bloc/Cubit is the default). When no terminal is available, the command logs a warning and defaults to Bloc/Cubit. You can override configured values on the command line, for example `very_good create flutter_app my_app --state-management bloc`.
 
 With `workspace: true` (or `--workspace`), the generated packages are added to the `workspace` list of the closest parent `pubspec.yaml`, or of `pubspec_overrides.yaml` when that file declares the list. Entries already covered by the list, such as `packages/*`, are left untouched. If no parent pubspec declares a `workspace` list, the command exits with code 78 before generating any files.
 
