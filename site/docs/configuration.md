@@ -153,6 +153,7 @@ create:
   org_name: com.very.good
   publishable: true
   template: my-template
+  state_management: riverpod
   workspace: true
 ```
 
@@ -162,6 +163,7 @@ create:
 | `org_name`    | `string` | The organization for the generated project.                                                         |
 | `publishable` | `bool`   | Whether the generated project is intended to be published.                                          |
 | `template`    | `string` | The template used to generate the project.                                                          |
+| `state_management` | `string` | `bloc` or `riverpod`; applies to generated Flutter apps. |
 | `workspace`   | `bool`   | Whether the project is added to the closest parent Pub workspace and resolves dependencies from it. |
 
 When `workspace` is `true`, `very_good create` edits the `workspace` list of the
