@@ -3,4 +3,5 @@ create:
   org_name: com.very.good
   publishable: true
   template: my-template
+  state_management: riverpod
   workspace: true
