@@ -20,7 +20,7 @@ We liked the [starter app][counter_app_link] provided by the `flutter create` co
 
 - **Internationalization Support** - Internationalization support using synthetic code generation to streamline the development process
 
-- **[Bloc][bloc_pub]** - Layered architecture with `bloc` for scalable, testable code which offers a clear separation between business logic and presentation
+- **State Management** - Choose between [Bloc/Cubit][bloc_pub] and [Riverpod][riverpod]
 
 - **Testing** - Unit and widget tests with 100% line coverage
 
@@ -48,6 +48,11 @@ dart pub global activate very_good_cli
 
 Then, you can use the `very_good create flutter_app` command just like you would `flutter create`. If desired, you can specify a custom org name at time of generation with the `--org` flag.
 
+The command prompts you to choose Bloc/Cubit or Riverpod. The default is
+Bloc/Cubit; use `--state-management riverpod` (or `--state-management bloc`)
+to select a state-management approach without the prompt. You can also set
+`create.state_management` in `very_good.yaml`.
+
 :::tip
 Use `-o` or `--output-directory` to specify a custom output directory for the generated project.
 :::
@@ -61,6 +66,9 @@ very_good create flutter_app my_app --desc "My new Flutter app" --org "com.custo
 
 # Create a new Flutter app named my_app with a custom application id
 very_good create flutter_app my_app --application-id "com.custom.app.id"
+
+# Create a new Flutter app with Riverpod
+very_good create flutter_app my_app --state-management riverpod
 
 # Create a new Flutter app named with the name of the current directory
 very_good create flutter_app . --desc "My new Flutter app"
@@ -111,7 +119,7 @@ Now your app is running 🎉
 
 Although Very Good Core is fairly basic in terms of functionality, the architecture and project structure is intended to scale from a simple hobby project to a large production ready application. A folder-by-feature project structure is used to maintain a modular project structure which helps the project scale as the number of features and/or developers increase.
 
-In Very Good Core, there is only a single feature (`counter`) to start but that will quickly change as you build out your project. Each feature usually consists of a `view` and a `cubit` (or `bloc`). The view is responsible for holding the UI (`Widgets`) which the user sees and interacts with and the `cubit`/`bloc` is responsible for containing the business logic needed to manage the state of the feature.
+In Very Good Core, there is only a single feature (`counter`) to start but that will quickly change as you build out your project. The feature keeps its UI in `view` and its state implementation in either `cubit` or `riverpod`, depending on the selection. The app structure is otherwise the same.
 
 For more details, [read our best practices for building scalable apps][blog_scalable].
 
@@ -347,6 +355,7 @@ If you prefer to replace the icons by hand, follow the steps below for each plat
 [android_application_element]: https://developer.android.com/guide/topics/manifest/application-element
 [android_configuration_qualifiers]: https://developer.android.com/guide/topics/resources/providing-resources#AlternativeResources
 [bloc_pub]: https://pub.dev/packages/bloc
+[riverpod]: https://riverpod.dev
 [blog_scalable]: https://verygood.ventures/blog/scalable-best-practices
 [blog_testing]: https://verygood.ventures/blog/guide-to-flutter-testing
 [cli_pub]: https://pub.dev/packages/very_good_cli
