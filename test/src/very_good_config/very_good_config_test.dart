@@ -233,6 +233,7 @@ test:
         expect(config.create.orgName, equals('com.very.good'));
         expect(config.create.publishable, isTrue);
         expect(config.create.template, equals('my-template'));
+        expect(config.create.stateManagement, equals('riverpod'));
         expect(config.create.workspace, isTrue);
       });
 
