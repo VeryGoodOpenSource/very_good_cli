@@ -1,11 +1,13 @@
 import 'dart:io';
 
+import 'package:args/command_runner.dart' show CommandRunner, UsageException;
 import 'package:mason/mason.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart' as path;
 import 'package:test/test.dart';
 import 'package:very_good_cli/src/commands/commands.dart';
 import 'package:very_good_cli/src/commands/create/commands/flutter_app.dart';
+import 'package:very_good_cli/src/very_good_config/very_good_config.dart';
 
 import '../../../../helpers/helpers.dart';
 
@@ -40,6 +42,11 @@ Usage: very_good create flutter_app <project-name> [arguments]
     --publishable                Whether the generated project is intended to be published.
     --[no-]workspace             Whether the generated project should be added to the closest parent Pub workspace and resolve its dependencies from it.
     --application-id             The bundle identifier on iOS or application id on Android. (defaults to <org-name>.<project-name>)
+    --state-management           The state management approach used by the generated app.
+
+          [bloc]                 Use Bloc and Cubit.
+          [riverpod]             Use Riverpod.
+
     --platforms                  The platforms supported by the app. By default, all platforms are enabled. Example: --platforms=android,ios
 
           [android] (default)    The app supports the Android platform.
@@ -95,6 +102,7 @@ void main() {
       );
       expect(command.logger, equals(logger));
       expect(command.argParser.options, contains('application-id'));
+      expect(command.argParser.options, contains('state-management'));
     });
   });
 
@@ -178,6 +186,7 @@ void main() {
               templateName: 'core',
               mockArgs: {
                 'application-id': 'xyz.app.my_app',
+                'state-management': 'bloc',
                 'platforms': const [
                   'android',
                   'ios',
@@ -193,6 +202,7 @@ void main() {
                 'publishable': false,
                 'workspace': false,
                 'application_id': 'xyz.app.my_app',
+                'state_management': 'bloc',
                 'platforms': const [
                   'android',
                   'ios',
@@ -217,6 +227,7 @@ void main() {
               templateName: 'core',
               mockArgs: {
                 'application-id': 'xyz.app.my_app',
+                'state-management': 'bloc',
                 'platforms': const ['android', 'ios'],
               },
               expectedVars: {
@@ -226,10 +237,55 @@ void main() {
                 'publishable': false,
                 'workspace': false,
                 'application_id': 'xyz.app.my_app',
+                'state_management': 'bloc',
                 'platforms': const ['android', 'ios'],
               },
               expectedLogSummary: 'Created a Very Good App! 🦄',
             );
+          });
+
+          test('prompts for state management when not specified', () async {
+            when(
+              () => logger.chooseOne<String>(
+                any(),
+                choices: any(named: 'choices'),
+                defaultValue: any(named: 'defaultValue'),
+              ),
+            ).thenReturn('riverpod');
+
+            await testMultiTemplateCommand(
+              multiTemplatesCommand: CreateFlutterApp(
+                logger: logger,
+                generatorFromBundle: (_) async => generator,
+              ),
+              logger: logger,
+              hooks: hooks,
+              generator: generator,
+              templateName: 'core',
+              mockArgs: {
+                'application-id': 'xyz.app.my_app',
+                'platforms': const ['android', 'ios'],
+              },
+              expectedVars: {
+                'project_name': 'my_app',
+                'description': '',
+                'org_name': 'com.example.verygoodcore',
+                'publishable': false,
+                'workspace': false,
+                'application_id': 'xyz.app.my_app',
+                'state_management': 'riverpod',
+                'platforms': const ['android', 'ios'],
+              },
+              expectedLogSummary: 'Created a Very Good App! 🦄',
+            );
+
+            verify(
+              () => logger.chooseOne<String>(
+                'Which state management approach would you like to use?',
+                choices: ['bloc', 'riverpod'],
+                defaultValue: 'bloc',
+              ),
+            ).called(1);
           });
 
           test('logs getting started information', () async {
@@ -248,6 +304,7 @@ void main() {
               templateName: 'core',
               mockArgs: {
                 'application-id': 'xyz.app.my_app',
+                'state-management': 'bloc',
                 'platforms': const [
                   'android',
                   'ios',
@@ -263,6 +320,7 @@ void main() {
                 'publishable': false,
                 'workspace': false,
                 'application_id': 'xyz.app.my_app',
+                'state_management': 'bloc',
                 'platforms': const [
                   'android',
                   'ios',
@@ -301,6 +359,90 @@ void main() {
           });
         });
       });
+    });
+  });
+
+  group('state management', () {
+    test('uses the Riverpod command-line option', () {
+      final command = CreateFlutterApp(
+        logger: Logger(),
+        generatorFromBundle: null,
+      );
+      command.argResultOverrides = command.argParser.parse([
+        'my_app',
+        '--state-management',
+        'riverpod',
+      ]);
+
+      expect(command.getTemplateVars()['state_management'], equals('riverpod'));
+    });
+
+    test('uses the configured value when the option is omitted', () {
+      final command = CreateFlutterApp(
+        logger: Logger(),
+        generatorFromBundle: null,
+      )..createConfig = const VeryGoodCreateConfig(stateManagement: 'riverpod');
+      command.argResultOverrides = command.argParser.parse(['my_app']);
+
+      expect(command.getTemplateVars()['state_management'], equals('riverpod'));
+    });
+
+    test('gives the command-line option precedence over configuration', () {
+      final command = CreateFlutterApp(
+        logger: Logger(),
+        generatorFromBundle: null,
+      )..createConfig = const VeryGoodCreateConfig(stateManagement: 'riverpod');
+      command.argResultOverrides = command.argParser.parse([
+        'my_app',
+        '--state-management',
+        'bloc',
+      ]);
+
+      expect(command.getTemplateVars()['state_management'], equals('bloc'));
+    });
+
+    test('rejects an invalid configured value', () {
+      final command = CreateFlutterApp(
+        logger: Logger(),
+        generatorFromBundle: null,
+      )..createConfig = const VeryGoodCreateConfig(stateManagement: 'provider');
+      command.argResultOverrides = command.argParser.parse(['my_app']);
+      CommandRunner<int>('very_good', 'Test runner').addCommand(command);
+
+      expect(
+        command.getTemplateVars,
+        throwsA(
+          isA<UsageException>().having(
+            (exception) => exception.message,
+            'message',
+            contains('"provider" is not an allowed value'),
+          ),
+        ),
+      );
+    });
+
+    test('defaults to Bloc when no terminal is available', () {
+      when(
+        () => logger.chooseOne<String>(
+          any(),
+          choices: any(named: 'choices'),
+          defaultValue: any(named: 'defaultValue'),
+        ),
+      ).thenThrow(const StdinException('No terminal'));
+
+      final command = CreateFlutterApp(
+        logger: logger,
+        generatorFromBundle: null,
+      );
+      command.argResultOverrides = command.argParser.parse(['my_app']);
+
+      expect(command.getTemplateVars()['state_management'], equals('bloc'));
+      verify(
+        () => logger.warn(
+          'No terminal available to choose state management; '
+          'defaulting to Bloc.',
+        ),
+      ).called(1);
     });
   });
 }
