@@ -1,5 +1,38 @@
 # Changelog
 
+## [2.0.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/site-v1.3.0...site-v2.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mcp:** MCP tool arguments changed. "executable-name", "dart-define" and "dart-define-from-file" are now "executable_name", "dart_define" and "dart_define_from_file". "concurrency" is an integer and "min_coverage" a number. "platforms", "ignore", "dart_define" and "dart_define_from_file" are arrays. "template", "force_ansi" and "licenses" are removed. Unknown arguments are rejected.
+
+### Features
+
+* upgrade to Dart 3.14.0 and Flutter 3.50.0 ([#1814](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1814)) ([a307fbf](https://github.com/VeryGoodOpenSource/very_good_cli/commit/a307fbfe6ba4081e9e507752c10ff2bedd1e6ee7))
+
+
+### Bug Fixes
+
+* **create:** register the new package in the workspace root ([#1821](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1821)) ([5ae47f7](https://github.com/VeryGoodOpenSource/very_good_cli/commit/5ae47f730ab06d8d76c165c9d8bb4502c99169a4))
+* **mcp:** report a banned license as a business failure ([#1838](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1838)) ([0cc8c52](https://github.com/VeryGoodOpenSource/very_good_cli/commit/0cc8c52265abfa6be3c7c3191e6e58a39c2d7638))
+
+
+### Refactors
+
+* **mcp:** tighten the tool schemas and structure every result ([#1825](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1825)) ([b89a9f3](https://github.com/VeryGoodOpenSource/very_good_cli/commit/b89a9f3f11f178ffb0f47fbf36ca6fb295bf6b1b))
+
+
+### Miscellaneous Chores
+
+* **deps-dev:** bump @types/react from 19.3.0 to 19.3.3 in /site ([#1840](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1840)) ([1d2069c](https://github.com/VeryGoodOpenSource/very_good_cli/commit/1d2069c5afb49c5626b52c714adc236185ad0b15))
+* **deps-dev:** bump eslint from 10.14.0 to 10.15.0 in /site ([#1831](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1831)) ([fd59d32](https://github.com/VeryGoodOpenSource/very_good_cli/commit/fd59d324d7810f49b1ff127e5964f766f2742ffe))
+* **deps-dev:** bump eslint from 10.15.0 to 10.16.0 in /site ([#1846](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1846)) ([a0ae3a4](https://github.com/VeryGoodOpenSource/very_good_cli/commit/a0ae3a4ebe39ee0c8b67d5a2dc8a8eee38a876d8))
+* **deps-dev:** bump eslint-plugin-jest in /site ([#1832](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1832)) ([ce5c43c](https://github.com/VeryGoodOpenSource/very_good_cli/commit/ce5c43c429f40ee49efcd8caf5c5a43d851b595d))
+* **deps-dev:** bump eslint-plugin-jest in /site ([#1841](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1841)) ([7bd1dfa](https://github.com/VeryGoodOpenSource/very_good_cli/commit/7bd1dfa3b1788e5c1237fc83ea0bcc149b64f16d))
+* **deps-dev:** bump globals from 17.14.0 to 17.15.0 in /site ([#1848](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1848)) ([00bc7e6](https://github.com/VeryGoodOpenSource/very_good_cli/commit/00bc7e674751336511929dcb7819d83a8b3d753f))
+* **deps-dev:** bump prettier from 3.10.1 to 3.10.2 in /site ([#1847](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1847)) ([6333106](https://github.com/VeryGoodOpenSource/very_good_cli/commit/63331063fb5aaea5080820e8b5a1b04eae4508c8))
+
 ## [1.3.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/site-v1.2.0...site-v1.3.0) (2026-11-16)
 
 
