@@ -187,12 +187,23 @@ class _TestEventReporter({
 
   /// The file and name [testID] is reported under, once the bundling of the
   /// test optimizer is undone.
+  ///
+  /// A test whose start, or whose suite, the runner never reported is listed
+  /// under the package's `test` directory, by its ID when its name is unknown.
+  /// Dropping the event would lose its result, and crashing would lose the
+  /// whole run.
   ({String path, String name}) _resolveReport(int testID) {
-    final test = _tests[testID]!;
-    final suite = _suites[test.suiteID]!;
+    final test = _tests[testID];
+    final suitePath = test == null ? null : _suites[test.suiteID]?.path;
+    if (test == null || suitePath == null) {
+      return (
+        path: p.join(cwd, 'test'),
+        name: test?.name ?? 'Unknown test (id: $testID)',
+      );
+    }
 
     return optimization.resolveReport(
-      suitePath: suite.path!,
+      suitePath: suitePath,
       testName: test.name,
       groupName: _topGroupName(test, _groups),
     );

@@ -1005,6 +1005,141 @@ void main() {
         expect(failingTest.error, equals('first error'));
       });
 
+      test('reports a test whose start event was never received', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+        final recorder = TestRunRecorder();
+
+        await expectLater(
+          TestRunRecorder.runZoned(
+            () => TestCLIRunner.test(
+              testType: TestRunType.flutter,
+              cwd: tempDirectory.path,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+              overrideTestRunner: testRunner(
+                Stream.fromIterable([
+                  const TestDoneEvent(
+                    testID: 7,
+                    result: TestResult.success,
+                    skipped: false,
+                    hidden: false,
+                    time: 0,
+                  ),
+                  const ErrorTestEvent(
+                    testID: 8,
+                    error: 'oops',
+                    stackTrace: '',
+                    isFailure: true,
+                    time: 0,
+                  ),
+                  const TestDoneEvent(
+                    testID: 8,
+                    result: TestResult.failure,
+                    skipped: false,
+                    hidden: false,
+                    time: 0,
+                  ),
+                  const DoneTestEvent(success: false, time: 0),
+                  const ExitTestEvent(exitCode: 1, time: 0),
+                ]),
+              ),
+              logger: logger,
+            ),
+            recorder: recorder,
+          ),
+          completion(equals([ExitCode.unavailable.code])),
+          reason:
+              'The run reports the results it received instead of '
+              'crashing on the missing test.',
+        );
+
+        final testDirectory = p.join(tempDirectory.path, 'test');
+        expect(
+          stdoutLogs,
+          containsAllInOrder([
+            '\x1B[2K\r00:00 +1: Unknown test (id: 7)',
+            '\x1B[2K\r00:00 +1 -1: Unknown test (id: 8)',
+            '\x1B[2K\r00:00 +1 -1: Some tests failed.\n',
+          ]),
+        );
+        expect(
+          stderrLogs,
+          equals([
+            '\x1B[2K\roops',
+            '\x1B[2K\rUnknown test (id: 8) $testDirectory (FAILED)',
+            '\x1B[2K\rFailing Tests:\n'
+                '\x1B[2K\r - test \n'
+                '\x1B[2K\r \t- [FAILED] Unknown test (id: 8)\n',
+          ]),
+        );
+        expect(recorder.results.passed, equals(1));
+        expect(
+          recorder.results.failingTests,
+          equals([
+            (
+              file: p.relative(testDirectory),
+              name: 'Unknown test (id: 8)',
+              error: 'oops',
+            ),
+          ]),
+        );
+      });
+
+      test('reports a test whose suite event was never received', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+        await expectLater(
+          TestCLIRunner.test(
+            testType: TestRunType.flutter,
+            cwd: tempDirectory.path,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+            overrideTestRunner: testRunner(
+              Stream.fromIterable([
+                TestStartEvent(
+                  test: Test(
+                    id: 1,
+                    name: 'a passes without a suite',
+                    suiteID: 99,
+                    groupIDs: const [],
+                    metadata: TestMetadata(skip: false),
+                  ),
+                  time: 0,
+                ),
+                const TestDoneEvent(
+                  testID: 1,
+                  result: TestResult.success,
+                  skipped: false,
+                  hidden: false,
+                  time: 0,
+                ),
+                const DoneTestEvent(success: true, time: 0),
+                const ExitTestEvent(exitCode: 0, time: 0),
+              ]),
+            ),
+            logger: logger,
+          ),
+          completion(equals([ExitCode.success.code])),
+        );
+
+        expect(
+          stdoutLogs,
+          containsAllInOrder([
+            '\x1B[2K\r00:00 +1: a passes without a suite',
+            '\x1B[2K\r00:00 +1: All tests passed!\n',
+          ]),
+        );
+        expect(stderrLogs, isEmpty);
+      });
+
       test('records a test file that failed to load', () async {
         final tempDirectory = Directory.systemTemp.createTempSync();
         addTearDown(() => tempDirectory.deleteSync(recursive: true));
