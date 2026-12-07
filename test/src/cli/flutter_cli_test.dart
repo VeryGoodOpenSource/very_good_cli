@@ -1,5 +1,3 @@
-// Expected usage of the plugin will need to be adjacent strings due to format.
-
 import 'dart:async';
 
 import 'package:mason/mason.dart';

@@ -11,9 +11,6 @@ import 'package:very_good_cli/src/commands/create/templates/templates.dart';
 import 'package:very_good_cli/src/pubspec_workspace/pubspec_workspace.dart';
 import 'package:very_good_cli/src/very_good_config/very_good_config.dart';
 
-// A valid Dart identifier that can be used for a package, i.e. no
-// capital letters.
-// https://dart.dev/guides/language/language-tour#important-concepts
 final _identifierRegExp = RegExp('[a-z_][a-z0-9_]*');
 final _orgNameRegExp = RegExp(r'^[a-zA-Z][\w-]*(\.[a-zA-Z][\w-]*)+$');
 
@@ -75,7 +72,6 @@ abstract class CreateSubCommand({
         defaultsTo: _defaultDescription,
       );
 
-    // Add the templates arg if the command has multiple templates.
     if (this is MultiTemplates) {
       final multiTemplates = this as MultiTemplates;
       final templates = multiTemplates.templates;
@@ -248,8 +244,6 @@ abstract class CreateSubCommand({
   Future<int> runCreate(MasonGenerator generator, Template template) async {
     var vars = getTemplateVars();
 
-    // Resolved before anything is generated, so that a project that cannot
-    // join a workspace fails without leaving files behind.
     PubspecWorkspace? pubspecWorkspace;
     if (this case final Workspace command when command.workspace) {
       try {
@@ -285,8 +279,6 @@ abstract class CreateSubCommand({
     final files = await generator.generate(target, vars: vars, logger: logger);
     generateProgress.complete('Generated ${files.length} file(s)');
 
-    // The generated packages have to be members of the workspace before
-    // their dependencies are installed.
     if (pubspecWorkspace != null && !_addToWorkspace(pubspecWorkspace, files)) {
       return ExitCode.cantCreate.code;
     }
@@ -296,11 +288,6 @@ abstract class CreateSubCommand({
     return ExitCode.success.code;
   }
 
-  /// Adds the packages among the generated [files] that resolve from a
-  /// workspace to the `workspace` list of [pubspecWorkspace].
-  ///
-  /// Returns whether the root pubspec could be edited. When it could not, the
-  /// entries to add by hand are reported.
   bool _addToWorkspace(
     PubspecWorkspace pubspecWorkspace,
     List<GeneratedFile> files,
@@ -427,9 +414,6 @@ mixin MultiTemplates on CreateSubCommand {
     return templates.firstWhere(
       (template) => template.name == templateName,
       orElse: () {
-        // When the value came from `very_good.yaml` rather than the command
-        // line, point the user at the config key instead of the CLI option so
-        // they debug the right place.
         final source = argResults.wasParsed('template')
             ? 'option "--template"'
             : 'the `create.template` key in `$veryGoodConfigFileName`';
@@ -472,9 +456,6 @@ mixin Workspace on CreateSubCommand {
 }
 
 extension on Exception {
-  /// The error reported when this exception prevents editing the pubspec of
-  /// [pubspecWorkspace], naming the entries to add by hand for the generated
-  /// [members].
   String workspaceEditFailedMessage(
     PubspecWorkspace pubspecWorkspace,
     List<Directory> members,
@@ -494,8 +475,6 @@ extension on Exception {
 }
 
 extension on PubspecWorkspaceNotFoundException {
-  /// The error reported when [outputDirectory] has no parent Pub workspace to
-  /// join, naming the pubspec to edit and the entry to add to it.
   String workspaceNotFoundMessage(Directory outputDirectory) {
     final outputPath = outputDirectory.path;
     final pubspecFile = this.pubspecFile;

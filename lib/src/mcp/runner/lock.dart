@@ -9,8 +9,6 @@ import 'dart:async';
 /// number of concurrent callers — each call chains onto the tail of the queue.
 /// {@endtemplate}
 class Lock {
-  /// Tail of the queue: the future that completes when the most recently
-  /// enqueued run finishes.
   Future<void> _tail = Future<void>.value();
 
   /// Runs [body] once all previously enqueued runs have completed, and returns

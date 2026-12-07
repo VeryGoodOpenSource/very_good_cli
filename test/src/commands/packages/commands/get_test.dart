@@ -119,7 +119,6 @@ environment:
 sdk: ^3.13.0
 ''');
 
-        // Mock flutter process to simulate flutter not being installed
         Future<ProcessResult> mockProcess(
           String executable,
           List<String> arguments, {

@@ -25,8 +25,6 @@ void main() {
       });
 
       test('generates valid dart identifiers', () {
-        // For a full specification of valid dart identifiers, read
-        // Section 17.37 from the [Dart Language Specification](https://dart.dev/guides/language/specifications/DartLangSpec-v2.10.pdf).
         final generator = DartIdentifierGenerator();
         final ids = <String>[];
         for (var i = 0; i < 1000; i++) {
@@ -66,7 +64,6 @@ void main() {
   });
 }
 
-// All reserved keywords in [Dart 2.19.2](https://dart.dev/guides/language/language-tour#keywords).
 const _dartReservedKeywords = [
   'abstract',
   'as',

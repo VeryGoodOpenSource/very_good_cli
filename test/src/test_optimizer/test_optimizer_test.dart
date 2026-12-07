@@ -29,7 +29,6 @@ void main() {
     late MasonGenerator generator;
     late Directory tempDirectory;
 
-    /// The vars the brick's pre-gen hook reports back for a package.
     late Map<String, dynamic> preGenVars;
 
     tearDown(() => tempDirectory.deleteSync(recursive: true));

@@ -41,13 +41,6 @@ enum ToolFailureType {
   /// reproduces the same outcome.
   business;
 
-  /// Classifies an [exitCode] into a [ToolFailureType].
-  ///
-  /// Codes follow the sysexits.h conventions surfaced by `package:io`'s
-  /// [ExitCode]. A deterministic failure reports [ExitCode.software]; a run
-  /// that could not complete at all reports [ExitCode.unavailable]. Unknown
-  /// codes fall back to [ToolFailureType.business], the safest default for an
-  /// outcome we can't attribute to a transient failure or a bad input.
   factory fromExitCode(int exitCode) {
     if (exitCode == ExitCode.usage.code ||
         exitCode == ExitCode.data.code ||
@@ -72,15 +65,6 @@ enum ToolFailureType {
     return ToolFailureType.business;
   }
 
-  /// Classifies an [error] thrown by a command into a [ToolFailureType].
-  ///
-  /// Only network and timeout exceptions are [ToolFailureType.transient], so
-  /// a deterministic exception is never reported as worth a retry. Exceptions
-  /// caused by bad input (an invalid argument, malformed YAML, a missing path)
-  /// are [ToolFailureType.validation], and a file system operation denied by
-  /// the OS is [ToolFailureType.permission]. Anything else, including an
-  /// [Error] (such as the [StateError] mason throws when a command prompts
-  /// without a terminal attached), falls back to [ToolFailureType.business].
   factory fromError(Object error) => switch (error) {
     SocketException() ||
     HttpException() ||
@@ -115,10 +99,7 @@ enum ToolFailureType {
 /// [ToolFailureType], so an agent can pick a recovery strategy.
 ///
 /// Serialized as its [jsonName].
-enum ToolFailureReason(
-  /// The name of the reason in the JSON payload.
-  final String jsonName,
-) {
+enum ToolFailureReason(final String jsonName) {
   /// A test failed, or a test file failed to load.
   testFailure('test_failure'),
 

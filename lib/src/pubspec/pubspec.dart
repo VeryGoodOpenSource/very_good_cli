@@ -1,13 +1,3 @@
-/// Shared pubspec-domain primitives built on top of `package:pubspec_parse`.
-///
-/// The `packages check licenses` command reads dependency information from two
-/// different sources: a `pubspec.lock` file (via `pubspec_lock.dart`) and the
-/// `pubspec.yaml` files of a Pub workspace (via `pubspec_workspace.dart`). Both
-/// classify dependencies with the same model, so that model lives here — a
-/// common ancestor both import — instead of being duplicated across the two
-/// sibling parsers.
-library;
-
 import 'dart:io';
 
 import 'package:pubspec_parse/pubspec_parse.dart';
@@ -17,15 +7,7 @@ export 'package:pubspec_parse/pubspec_parse.dart';
 /// {@template pubspec_dependency_type}
 /// The classification of a package dependency.
 /// {@endtemplate}
-enum PubspecDependencyType._(
-  /// The textual representation of the [PubspecDependencyType] as it appears in
-  /// the `dependency` field of a `pubspec.lock` file.
-  final String value,
-
-  /// The `--dependency-type` option value of the `packages check licenses`
-  /// command that selects this dependency type.
-  final String optionName,
-) {
+enum PubspecDependencyType._(final String value, final String optionName) {
   /// Another package that your package needs to work.
   ///
   /// See also:
@@ -56,9 +38,6 @@ enum PubspecDependencyType._(
   /// * [Dart's dependency override documentation](https://dart.dev/tools/pub/dependencies#dependency-overrides)
   directOverridden._('direct overridden', 'direct-overridden');
 
-  /// Parses a [PubspecDependencyType] from its `pubspec.lock` textual form.
-  ///
-  /// Throws an [ArgumentError] if the string is not a valid dependency type.
   factory parse(String value) {
     if (_valueMap.containsKey(value)) return _valueMap[value]!;
 

@@ -24,7 +24,6 @@ void main() {
 
       final workingDirectory = path.join(tempDirectory.path, 'very_good_dart');
 
-      // add coverage to collect coverage on dart test
       await expectSuccessfulProcessResult('dart', [
         'pub',
         'add',
@@ -48,7 +47,6 @@ void main() {
       ], workingDirectory: workingDirectory);
       expect(testResult.stdout, contains('All tests passed!'));
 
-      // collect coverage
       await expectSuccessfulProcessResult('dart', [
         'pub',
         'run',
