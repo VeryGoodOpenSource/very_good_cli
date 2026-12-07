@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/v1.7.0...v2.0.0) (2026-12-07)
+## [1.8.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/v1.7.0...v1.8.0) (2026-12-07)
 
 
 ### ⚠ BREAKING CHANGES
