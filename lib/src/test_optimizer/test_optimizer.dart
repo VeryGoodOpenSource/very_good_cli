@@ -7,6 +7,8 @@
 /// [TestOptimization.resolveReport] undoes before a user sees them.
 library;
 
+import 'dart:math';
+
 import 'package:glob/glob.dart';
 import 'package:mason/mason.dart';
 import 'package:path/path.dart' as p;
@@ -19,6 +21,13 @@ typedef GeneratorBuilder = Future<MasonGenerator> Function(MasonBundle);
 /// The name of the file the optimizer generates, inside a package's `test`
 /// directory.
 const testOptimizerFileName = '.test_optimizer.dart';
+
+/// Matches the name of any generated bundle.
+final testOptimizerBundlePattern = RegExp(r'\.test_optimizer(_\d+)?\.dart');
+
+/// The name of the [index]th (1-based) of [count] bundles.
+String testOptimizerBundleName(int index, {required int count}) =>
+    count == 1 ? testOptimizerFileName : '.test_optimizer_$index.dart';
 
 /// {@template invalid_optimization_glob}
 /// Thrown when an exclude-optimization glob cannot be compiled.
@@ -71,6 +80,10 @@ class const TestOptimizer._(
   /// The number of shards the suite is split into, or `null` when not
   /// sharding.
   final int? totalShards,
+
+  /// The number of bundles the suite is split into, which the runner loads
+  /// concurrently.
+  final int bundleCount = 1,
 }) {
   /// {@macro test_optimizer}
   new({
@@ -79,12 +92,14 @@ class const TestOptimizer._(
     GeneratorBuilder buildGenerator = MasonGenerator.fromBundle,
     int? shardIndex,
     int? totalShards,
+    int bundleCount = 1,
   }) : this._(
          enabled,
          (exclude ?? const <String>[]).map((str) => str.toGlob).toList(),
          buildGenerator,
          shardIndex: shardIndex,
          totalShards: totalShards,
+         bundleCount: max(1, bundleCount),
        );
 
   /// An optimizer that generates nothing and always yields
@@ -110,6 +125,7 @@ class const TestOptimizer._(
       'shard-index': ?shardIndex,
       'total-shards': ?totalShards,
     };
+    final bundles = <String>[];
     try {
       final generator = await _buildGenerator(testOptimizerBundle);
       await generator.hooks.preGen(
@@ -118,11 +134,21 @@ class const TestOptimizer._(
         workingDirectory: packageRoot,
       );
       vars = _exclude(vars);
-      await generator.generate(
-        DirectoryGeneratorTarget(Directory(packageRoot)),
-        vars: vars,
-        fileConflictResolution: FileConflictResolution.overwrite,
-      );
+
+      final deals = _deal(vars['tests'] as List<dynamic>?);
+      for (final (index, tests) in deals.indexed) {
+        await generator.generate(
+          DirectoryGeneratorTarget(Directory(packageRoot)),
+          vars: {...vars, 'tests': ?tests},
+          fileConflictResolution: FileConflictResolution.overwrite,
+        );
+        final name = testOptimizerBundleName(index + 1, count: deals.length);
+        if (name != testOptimizerFileName) {
+          await File(p.join(packageRoot, 'test', testOptimizerFileName))
+              .rename(p.join(packageRoot, 'test', name));
+        }
+        bundles.add(name);
+      }
     } finally {
       progress.complete();
     }
@@ -139,7 +165,18 @@ class const TestOptimizer._(
           (test) => test.toString(),
         ),
       ],
+      bundles: bundles,
     );
+  }
+
+  /// Deals [tests] round-robin over at most [bundleCount] bundles, leaving
+  /// out the ones that would be empty.
+  List<List<dynamic>?> _deal(List<dynamic>? tests) {
+    if (tests == null || tests.isEmpty || bundleCount == 1) return [tests];
+    return [
+      for (var i = 0; i < min(bundleCount, tests.length); i++)
+        [for (var j = i; j < tests.length; j += bundleCount) tests[j]],
+    ];
   }
 
   /// Moves every test matching [_exclusions] out of `vars['tests']` and into
@@ -188,6 +225,9 @@ class const TestOptimization._(
 
   /// Test files kept out of the bundle, which run as their own suites.
   final List<String> serialTests = const <String>[],
+
+  /// The names of the generated bundles, inside the `test` directory.
+  final List<String> bundles = const [testOptimizerFileName],
 }) {
   /// The outcome of a run in which nothing was optimized.
   static const none = TestOptimization._(false);
@@ -204,7 +244,7 @@ class const TestOptimization._(
     if (packageRoot == null) return const [];
     return [
       if (_hasOptimizedTests || serialTests.isEmpty)
-        p.join('test', testOptimizerFileName),
+        for (final bundle in bundles) p.join('test', bundle),
       // The hook emits POSIX paths; keep the argument native.
       for (final test in serialTests)
         p.joinAll(['test', ...p.posix.split(test)]),
@@ -222,11 +262,11 @@ class const TestOptimization._(
     if (groupName == null || groupName.isEmpty) {
       return (path: suitePath, name: testName);
     }
-    if (!suitePath.contains(testOptimizerFileName)) {
+    if (!suitePath.contains(testOptimizerBundlePattern)) {
       return (path: suitePath, name: testName);
     }
     return (
-      path: suitePath.replaceFirst(testOptimizerFileName, groupName),
+      path: suitePath.replaceFirst(testOptimizerBundlePattern, groupName),
       name: testName.replaceFirst(groupName, '').trim(),
     );
   }
@@ -239,11 +279,12 @@ class const TestOptimization._(
   Future<void> cleanUp() async {
     final root = packageRoot;
     if (root == null) return;
-    final bundle = File(p.join(root, 'test', testOptimizerFileName));
-    try {
-      await bundle.delete();
-    } on FileSystemException {
-      // The bundle is already gone, or cannot be removed.
+    for (final name in bundles) {
+      try {
+        await File(p.join(root, 'test', name)).delete();
+      } on FileSystemException {
+        // The bundle is already gone, or cannot be removed.
+      }
     }
   }
 }

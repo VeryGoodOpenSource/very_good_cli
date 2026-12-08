@@ -84,6 +84,7 @@ abstract class FlutterTestCommand {
     List<String>? reportOn,
     int? shardIndex,
     int? totalShards,
+    int bundleCount,
   });
 }
 
@@ -139,6 +140,7 @@ void main() {
           reportOn: any(named: 'reportOn'),
           shardIndex: any(named: 'shardIndex'),
           totalShards: any(named: 'totalShards'),
+          bundleCount: any(named: 'bundleCount'),
         ),
       ).thenAnswer((_) async => [0]);
       when<dynamic>(() => argResults['concurrency']).thenReturn(concurrency);
@@ -230,6 +232,7 @@ void main() {
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
         ),
       ).called(1);
     });
@@ -257,6 +260,7 @@ void main() {
           stderr: any(named: 'stderr'),
           forceAnsi: any(named: 'forceAnsi'),
           reportOn: any(named: 'reportOn'),
+          bundleCount: any(named: 'bundleCount'),
         ),
       );
     });
@@ -277,6 +281,7 @@ void main() {
             logger: any(named: 'logger'),
             stdout: any(named: 'stdout'),
             stderr: any(named: 'stderr'),
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).thenAnswer(
           (_) async => [ExitCode.success.code, ExitCode.unavailable.code],
@@ -301,6 +306,7 @@ void main() {
             logger: any(named: 'logger'),
             stdout: any(named: 'stdout'),
             stderr: any(named: 'stderr'),
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).thenThrow(exception);
         final result = await testCommand.run();
@@ -312,6 +318,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
         verify(() => logger.err('$exception')).called(1);
@@ -335,6 +342,7 @@ void main() {
               logger: any(named: 'logger'),
               stdout: any(named: 'stdout'),
               stderr: any(named: 'stderr'),
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).thenThrow(exception);
 
@@ -359,6 +367,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -404,6 +413,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -419,6 +429,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -433,6 +444,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -447,6 +459,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -462,6 +475,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -481,6 +495,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -500,6 +515,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -519,6 +535,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -538,6 +555,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -559,6 +577,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -575,6 +594,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -590,6 +610,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -610,6 +631,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -630,6 +652,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -646,6 +669,7 @@ void main() {
             stdout: logger.write,
             stderr: logger.err,
             forceAnsi: true,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -667,6 +691,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -701,6 +726,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -723,6 +749,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -739,6 +766,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -754,6 +782,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -769,6 +798,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -790,6 +820,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -809,6 +840,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -827,6 +859,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -846,6 +879,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -869,6 +903,7 @@ void main() {
             logger: any(named: 'logger'),
             stdout: any(named: 'stdout'),
             stderr: any(named: 'stderr'),
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).thenThrow(exception);
         final result = await testCommand.run();
@@ -882,6 +917,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
         verify(
@@ -915,6 +951,7 @@ void main() {
             logger: any(named: 'logger'),
             stdout: any(named: 'stdout'),
             stderr: any(named: 'stderr'),
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).thenThrow(exception);
         final result = await testCommand.run();
@@ -950,6 +987,7 @@ void main() {
               logger: any(named: 'logger'),
               stdout: any(named: 'stdout'),
               stderr: any(named: 'stderr'),
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).thenThrow(exception);
           final result = await testCommand.run();
@@ -963,6 +1001,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
           verify(
@@ -990,6 +1029,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -1011,6 +1051,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -1030,6 +1071,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -1053,6 +1095,7 @@ void main() {
               stdout: logger.write,
               stderr: logger.err,
               reportOn: ['routes'],
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -1076,6 +1119,7 @@ void main() {
               stdout: logger.write,
               stderr: logger.err,
               reportOn: ['lib', 'test'],
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -1099,6 +1143,7 @@ void main() {
               stdout: logger.write,
               stderr: logger.err,
               reportOn: ['lib', 'test'],
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },
@@ -1126,6 +1171,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -1141,6 +1187,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
           ),
         ).called(1);
       });
@@ -1160,6 +1207,7 @@ void main() {
           () => flutterTest(
             shardIndex: any(named: 'shardIndex'),
             totalShards: any(named: 'totalShards'),
+            bundleCount: any(named: 'bundleCount'),
           ),
         );
       });
@@ -1293,6 +1341,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
             ),
           ).called(1);
         },

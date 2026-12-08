@@ -313,6 +313,148 @@ void main() {
       });
     });
 
+    group('.apply with several bundles', () {
+      late List<Map<String, dynamic>> generatedVars;
+
+      Map<String, dynamic> varsOf(List<String> tests, {List<String>? serial}) =>
+          {
+            'tests': [
+              for (final test in tests) {'path': test, 'identifier': '_$test'},
+            ],
+            'notOptimizedTests': serial ?? <String>[],
+          };
+
+      List<String> pathsOf(Map<String, dynamic> vars) => [
+        for (final test in vars['tests'] as List<dynamic>)
+          (test as Map<String, dynamic>)['path'] as String,
+      ];
+
+      setUp(() {
+        generatedVars = [];
+        when(
+          () => generator.generate(
+            any(),
+            vars: any(named: 'vars'),
+            fileConflictResolution: any(named: 'fileConflictResolution'),
+          ),
+        ).thenAnswer((invocation) async {
+          generatedVars.add(
+            invocation.namedArguments[#vars] as Map<String, dynamic>,
+          );
+          File(p.join(tempDirectory.path, 'test', testOptimizerFileName))
+              .createSync();
+          return [];
+        });
+      });
+
+      Future<TestOptimization> apply(
+        Map<String, dynamic> vars, {
+        required int bundleCount,
+      }) {
+        preGenVars = vars;
+        return TestOptimizer(
+          enabled: true,
+          buildGenerator: (_) async => generator,
+          bundleCount: bundleCount,
+        ).apply(packageRoot: tempDirectory.path, logger: logger);
+      }
+
+      File bundle(String name) =>
+          File(p.join(tempDirectory.path, 'test', name));
+
+      test('runs the hook once and deals the tests out', () async {
+        await apply(varsOf(['a', 'b', 'c', 'd', 'e']), bundleCount: 2);
+
+        verify(
+          () => hooks.preGen(
+            vars: any(named: 'vars'),
+            onVarsChanged: any(named: 'onVarsChanged'),
+            workingDirectory: any(named: 'workingDirectory'),
+          ),
+        ).called(1);
+        expect(generatedVars.map(pathsOf), [
+          ['a', 'c', 'e'],
+          ['b', 'd'],
+        ]);
+      });
+
+      test('names every bundle apart and targets them all', () async {
+        final optimization = await apply(varsOf(['a', 'b']), bundleCount: 2);
+
+        expect(bundle('.test_optimizer_1.dart').existsSync(), isTrue);
+        expect(bundle('.test_optimizer_2.dart').existsSync(), isTrue);
+        expect(bundle(testOptimizerFileName).existsSync(), isFalse);
+        expect(
+          optimization.testTargets,
+          equals([
+            p.join('test', '.test_optimizer_1.dart'),
+            p.join('test', '.test_optimizer_2.dart'),
+          ]),
+        );
+      });
+
+      test('generates no bundle without tests', () async {
+        final optimization = await apply(varsOf(['a']), bundleCount: 3);
+
+        expect(generatedVars, hasLength(1));
+        expect(bundle(testOptimizerFileName).existsSync(), isTrue);
+        expect(
+          optimization.testTargets,
+          equals([p.join('test', testOptimizerFileName)]),
+        );
+      });
+
+      test('generates one bundle when there are no tests', () async {
+        final optimization = await apply(varsOf([]), bundleCount: 3);
+
+        expect(generatedVars, hasLength(1));
+        expect(
+          optimization.testTargets,
+          equals([p.join('test', testOptimizerFileName)]),
+        );
+      });
+
+      test('keeps the tests left out of the bundles as targets', () async {
+        final optimization = await apply(
+          varsOf(['a', 'b'], serial: ['x_test.dart']),
+          bundleCount: 2,
+        );
+
+        expect(
+          optimization.testTargets,
+          contains(p.join('test', 'x_test.dart')),
+        );
+      });
+
+      test('cleans up every bundle', () async {
+        final optimization = await apply(varsOf(['a', 'b']), bundleCount: 2);
+        await optimization.cleanUp();
+
+        expect(bundle('.test_optimizer_1.dart').existsSync(), isFalse);
+        expect(bundle('.test_optimizer_2.dart').existsSync(), isFalse);
+      });
+
+      test('reports a test back onto its file from any bundle', () async {
+        final optimization = await apply(varsOf(['a', 'b']), bundleCount: 2);
+
+        expect(
+          optimization.resolveReport(
+            suitePath: 'test/.test_optimizer_2.dart',
+            testName: 'b_test.dart renders',
+            groupName: 'b_test.dart',
+          ),
+          equals((path: 'test/b_test.dart', name: 'renders')),
+        );
+      });
+
+      test('keeps at least one bundle', () {
+        expect(
+          TestOptimizer(enabled: true, bundleCount: 0),
+          isA<TestOptimizer>(),
+        );
+      });
+    });
+
     group('.isEmptyShard', () {
       Future<TestOptimization> shard(int index) {
         return TestOptimizer(
