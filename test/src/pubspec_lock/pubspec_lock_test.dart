@@ -56,6 +56,23 @@ void main() {
         );
       });
 
+      test(
+        'throws a $PubspecLockParseException naming the entry that cannot be '
+        'parsed',
+        () {
+          expect(
+            () => PubspecLock.fromString(_unparseablePackagePubspecLockContent),
+            throwsA(
+              isA<PubspecLockParseException>().having(
+                (exception) => exception.message,
+                'message',
+                contains('broken'),
+              ),
+            ),
+          );
+        },
+      );
+
       test('returns empty PubspecLock when content has no packages entry', () {
         final pubspecLock = PubspecLock.fromString(_emptyPubspecLockContent);
         expect(pubspecLock.packages, isEmpty);
@@ -157,6 +174,28 @@ packages:
       url: "https://not-pub.dev"
     source: hosted
     version: "3.1.2"
+sdks:
+  dart: ">=3.10.0 <4.0.0"
+
+''';
+
+/// A pubspec.lock whose `broken` entry has no dependency type.
+const _unparseablePackagePubspecLockContent = '''
+packages:
+  yaml:
+    dependency: transitive
+    description:
+      name: yaml
+      sha256: "75769501ea3489fca56601ff33454fe45507ea3bfb014161abc3b43ae25989d5"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.1.2"
+  broken:
+    description:
+      name: broken
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.0"
 sdks:
   dart: ">=3.10.0 <4.0.0"
 

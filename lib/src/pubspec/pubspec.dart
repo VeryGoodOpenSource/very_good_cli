@@ -60,7 +60,8 @@ enum PubspecDependencyType._(
   ///
   /// Throws an [ArgumentError] if the string is not a valid dependency type.
   factory parse(String value) {
-    if (_valueMap.containsKey(value)) return _valueMap[value]!;
+    final type = tryParse(value);
+    if (type != null) return type;
 
     throw ArgumentError.value(
       value,
@@ -68,6 +69,11 @@ enum PubspecDependencyType._(
       'Invalid PubspecDependencyType value.',
     );
   }
+
+  /// Parses a [PubspecDependencyType] from its `pubspec.lock` textual form.
+  ///
+  /// Returns `null` if [value] is not a valid dependency type.
+  static PubspecDependencyType? tryParse(String value) => _valueMap[value];
 
   static final Map<String, PubspecDependencyType> _valueMap = {
     for (final type in PubspecDependencyType.values) type.value: type,
