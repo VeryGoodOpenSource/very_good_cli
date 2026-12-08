@@ -297,6 +297,7 @@ typedef FlutterTestCommand = Future<List<int>> Function({
   List<String>? reportOn,
   int? shardIndex,
   int? totalShards,
+  int bundleCount,
 });
 
 /// {@template test_command}
@@ -576,6 +577,7 @@ class TestCommand({
         reportOn: options.reportOn.isEmpty ? null : options.reportOn,
         shardIndex: int.tryParse(options.shardIndex ?? ''),
         totalShards: int.tryParse(options.totalShards ?? ''),
+        bundleCount: int.tryParse(options.concurrency) ?? 1,
         arguments: options._runnerArguments,
       ),
       logger: _logger,

@@ -155,6 +155,7 @@ class Dart {
     List<String>? reportOn,
     int? shardIndex,
     int? totalShards,
+    int bundleCount = 1,
   }) {
     return TestCLIRunner.test(
       logger: logger,
@@ -171,6 +172,7 @@ class Dart {
         buildGenerator: buildGenerator,
         shardIndex: shardIndex,
         totalShards: totalShards,
+        bundleCount: bundleCount,
       ),
       ignore: ignore,
       minCoverage: minCoverage,
