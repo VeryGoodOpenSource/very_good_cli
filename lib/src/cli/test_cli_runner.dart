@@ -250,7 +250,13 @@ This command should be run from the root of your ${testType.projectKind} project
     }
 
     final packages = workspace
-        ? await Dart.workspacePackages(logger: logger, cwd: cwd)
+        ? [
+            for (final package in await Dart.workspacePackages(
+              logger: logger,
+              cwd: cwd,
+            ))
+              if (!ignore.ignores(p.relative(package, from: cwd))) package,
+          ]
         : _pubspecDirectories(cwd: cwd, ignore: ignore);
     final directories = [
       for (final package in packages) _absolutePath(package),

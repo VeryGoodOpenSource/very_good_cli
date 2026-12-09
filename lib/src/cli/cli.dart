@@ -205,17 +205,18 @@ bool _isPubspec(FileSystemEntity entity) {
 }
 
 extension on Set<String> {
-  bool excludes(FileSystemEntity entity) {
-    final segments = p.split(entity.path).toSet();
-    if (segments.intersection(_ignoredDirectories).isNotEmpty) return true;
-    if (segments.intersection(this).isNotEmpty) return true;
+  bool excludes(FileSystemEntity entity) =>
+      p.split(entity.path).any(_ignoredDirectories.contains) ||
+      ignores(entity.path);
 
-    for (final value in this) {
-      if (value.isNotEmpty && Glob(value).matches(entity.path)) {
-        return true;
-      }
-    }
-
-    return false;
+  /// Whether a segment of [path] is one of these values, or [path] matches
+  /// one of them as a glob.
+  bool ignores(String path) {
+    final segments = p.split(path);
+    return any(
+      (value) =>
+          value.isNotEmpty &&
+          (segments.contains(value) || Glob(value).matches(path)),
+    );
   }
 }
