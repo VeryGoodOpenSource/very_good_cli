@@ -1,6 +1,6 @@
 name: very_good_cli
 description: A Very Good Command-Line Interface for Dart created by Very Good Ventures.
-version: 1.7.0
+version: 1.8.0
 homepage: https://cli.vgv.dev/
 repository: https://github.com/VeryGoodOpenSource/very_good_cli
 issue_tracker: https://github.com/VeryGoodOpenSource/very_good_cli/issues
@@ -8,7 +8,7 @@ documentation: https://cli.vgv.dev/docs/overview
 topics: [cli, codegen, test, template, boilerplate]
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
   args: ^2.6.0
@@ -27,6 +27,7 @@ dependencies:
   package_config: ^3.0.0
   pana: ^0.23.0
   path: ^1.9.0
+  process: ^5.0.0
   pub_updater: ^0.5.0
   pubspec_parse: ^1.5.0
   stack_trace: ^1.11.1
@@ -42,7 +43,7 @@ dev_dependencies:
   json_serializable: ^6.8.0
   mocktail: ^1.0.4
   test: ^1.25.8
-  very_good_analysis: ^11.0.0
+  very_good_analysis: ^11.1.0
 
 executables:
   very_good:

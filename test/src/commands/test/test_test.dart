@@ -89,7 +89,12 @@ void main() {
   group('test', () {
     final cwd = Directory.current;
     const concurrency = '4';
-    const defaultArguments = ['-j', concurrency, '--no-pub'];
+    const defaultArguments = [
+      '-j',
+      concurrency,
+      '--no-pub',
+      '--suppress-analytics',
+    ];
 
     late Logger logger;
     late bool isFlutterInstalled;
@@ -407,7 +412,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
-            arguments: ['-j', '1', '--no-pub'],
+            arguments: ['-j', '1', '--no-pub', '--suppress-analytics'],
             optimizePerformance: true,
             logger: logger,
             stdout: logger.write,
@@ -465,7 +470,12 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
-            arguments: ['--platform', 'chrome', '--no-pub'],
+            arguments: [
+              '--platform',
+              'chrome',
+              '--no-pub',
+              '--suppress-analytics',
+            ],
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
@@ -479,7 +489,12 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
-            arguments: ['--platform', 'chrome', '--no-pub'],
+            arguments: [
+              '--platform',
+              'chrome',
+              '--no-pub',
+              '--suppress-analytics',
+            ],
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
@@ -493,7 +508,12 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
-            arguments: ['--platform', 'chrome', '--no-pub'],
+            arguments: [
+              '--platform',
+              'chrome',
+              '--no-pub',
+              '--suppress-analytics',
+            ],
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,

@@ -99,13 +99,13 @@ void main() {
               packageName: packageName,
               versionConstraint: latestVersion,
             ),
-          ).thenAnswer((_) => Future.value(successProcessResult));
+          ).thenAnswer((_) => Future.syncValue(successProcessResult));
           when(
             () => pubUpdater.isUpToDate(
               packageName: any(named: 'packageName'),
               currentVersion: any(named: 'currentVersion'),
             ),
-          ).thenAnswer((_) => Future.value(true));
+          ).thenAnswer((_) => Future.syncValue(true));
           final progress = _MockProgress();
           final progressLogs = <String>[];
           when(() => progress.complete(any())).thenAnswer((invocation) {

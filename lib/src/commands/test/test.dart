@@ -251,6 +251,7 @@ class FlutterTestOptions._({
     ..._dartDefineArguments,
     if (platform == null) ...['-j', concurrency],
     '--no-pub',
+    '--suppress-analytics',
     if (timeout != null) '--timeout=${timeout!.inSeconds}s',
     if (fileReporter != null) '--file-reporter=$fileReporter',
     ...rest,
@@ -487,7 +488,7 @@ class TestCommand({
   }
 
   final FlutterInstalledCommand _flutterInstalled =
-      flutterInstalled ?? Flutter.installed;
+      flutterInstalled ?? Flutter.onPath;
   final FlutterTestCommand _flutterTest = flutterTest ?? Flutter.test;
 
   @override

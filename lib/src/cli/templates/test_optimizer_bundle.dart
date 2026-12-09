@@ -35,7 +35,7 @@ final testOptimizerBundle = MasonBundle.fromJson(<String, dynamic>{
     },
     {
       "path": "pubspec.yaml",
-      "data": "bmFtZTogaG9va3MKcHVibGlzaF90bzogbm9uZQoKZW52aXJvbm1lbnQ6CiAgc2RrOiBeMy4xMy4wCgpkZXBlbmRlbmNpZXM6CiAgYW5hbHl6ZXI6IF4xNC4wLjAKICBtYXNvbjogXjAuMS4wCiAgcGF0aDogXjEuOC4xCgpkZXZfZGVwZW5kZW5jaWVzOgogIG1vY2t0YWlsOiBeMS4wLjAKICB0ZXN0OiBeMS4yNS4wCiAgdmVyeV9nb29kX2FuYWx5c2lzOiBeMTEuMC4wCg==",
+      "data": "bmFtZTogaG9va3MKcHVibGlzaF90bzogbm9uZQoKZW52aXJvbm1lbnQ6CiAgc2RrOiBeMy4xNC4wCgpkZXBlbmRlbmNpZXM6CiAgYW5hbHl6ZXI6IF4xNC4wLjAKICBtYXNvbjogXjAuMS4wCiAgcGF0aDogXjEuOC4xCgpkZXZfZGVwZW5kZW5jaWVzOgogIG1vY2t0YWlsOiBeMS4wLjAKICB0ZXN0OiBeMS4yNS4wCiAgdmVyeV9nb29kX2FuYWx5c2lzOiBeMTEuMS4wCg==",
       "type": "text",
     },
     {
