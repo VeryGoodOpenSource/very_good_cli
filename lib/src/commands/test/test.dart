@@ -494,7 +494,7 @@ class TestCommand({
   }
 
   final FlutterInstalledCommand _flutterInstalled =
-      flutterInstalled ?? Flutter.installed;
+      flutterInstalled ?? Flutter.onPath;
   final FlutterTestCommand _flutterTest = flutterTest ?? Flutter.test;
 
   @override
