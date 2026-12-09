@@ -7,6 +7,8 @@
 /// [TestOptimization.resolveReport] undoes before a user sees them.
 library;
 
+import 'dart:async';
+
 import 'package:glob/glob.dart';
 import 'package:mason/mason.dart';
 import 'package:path/path.dart' as p;
@@ -104,6 +106,25 @@ class const TestOptimizer._(
   }) async {
     if (!_enabled) return TestOptimization.none;
 
+    final previous = _generating;
+    final generated = Completer<void>();
+    _generating = generated.future;
+    await previous;
+    try {
+      return await _apply(packageRoot: packageRoot, logger: logger);
+    } finally {
+      generated.complete();
+    }
+  }
+
+  /// The last generation started. The brick's hook changes the process's
+  /// working directory, so packages are generated one at a time.
+  static Future<void> _generating = Future.value();
+
+  Future<TestOptimization> _apply({
+    required String packageRoot,
+    required Logger logger,
+  }) async {
     final progress = logger.progress('Optimizing tests');
     var vars = <String, dynamic>{
       'package-root': packageRoot,

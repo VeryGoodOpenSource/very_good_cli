@@ -68,11 +68,13 @@ void main() {
         bool recursive = false,
         bool workspace = false,
         List<String> rest = const [],
+        String packageConcurrency = '1',
       }) => TestCLIRunner.validateTarget(
         targetPath: targetDirectory.path,
         recursive: recursive,
         workspace: workspace,
         rest: rest,
+        rawPackageConcurrency: packageConcurrency,
         testType: TestRunType.dart,
         logger: logger,
       );
@@ -87,6 +89,18 @@ void main() {
       test('lets a recursive run go without a pubspec', () {
         expect(validateTarget(recursive: true), isNull);
         verifyNever(() => logger.err(any()));
+      });
+
+      test('rejects a package concurrency that is not a positive integer', () {
+        for (final value in ['0', '-1', 'many']) {
+          expect(
+            validateTarget(packageConcurrency: value),
+            equals(ExitCode.usage.code),
+          );
+        }
+        verify(
+          () => logger.err('--package-concurrency must be a positive integer.'),
+        ).called(3);
       });
 
       test('rejects test targets together with --recursive', () {
@@ -495,6 +509,186 @@ void main() {
           expect(
             startedPackages.map(p.normalize),
             equals([p.normalize(workspaceRoot.path), p.normalize(member.path)]),
+          );
+        });
+
+        test(
+          'runs packages concurrently and prints in package order',
+          () async {
+            final first = createPackage('first');
+            final second = createPackage('second');
+            final third = createPackage('third');
+            final releases = <String, Completer<void>>{
+              for (final dir in [first, second, third])
+                p.normalize(dir.path): Completer<void>(),
+            };
+
+            Stream<TestEvent> blockingRunner({
+              List<String>? arguments,
+              String? workingDirectory,
+              Map<String, String>? environment,
+              bool runInShell = false,
+            }) async* {
+              startedPackages.add(workingDirectory!);
+              await releases[p.normalize(workingDirectory)]!.future;
+              yield MessageTestEvent(
+                message: 'EXCEPTION in ${p.basename(workingDirectory)}',
+                testID: 1,
+                messageType: 'print',
+                time: 0,
+              );
+              yield const DoneTestEvent(success: true, time: 0);
+              yield const ExitTestEvent(exitCode: 0, time: 0);
+            }
+
+            final run = ProcessOverrides.runZoned(
+              () => TestCLIRunner.test(
+                cwd: first.path,
+                workspace: true,
+                packageConcurrency: 2,
+                logger: logger,
+                testType: TestRunType.dart,
+                overrideTestRunner: blockingRunner,
+                stdout: stdoutLogs.add,
+                stderr: stderrLogs.add,
+              ),
+              runProcess:
+                  (
+                    executable,
+                    arguments, {
+                    workingDirectory,
+                    runInShell = false,
+                  }) async => ProcessResult(
+                    42,
+                    ExitCode.success.code,
+                    jsonEncode({
+                      'packages': [
+                        for (final dir in [first, second, third])
+                          {'name': p.basename(dir.path), 'path': dir.path},
+                      ],
+                    }),
+                    '',
+                  ),
+            );
+
+            // Two packages run at the same time, the third waits for one.
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            expect(startedPackages, hasLength(2));
+
+            // The second finishes first, but is printed after the first.
+            releases[p.normalize(second.path)]!.complete();
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            expect(startedPackages, hasLength(3));
+            releases[p.normalize(third.path)]!.complete();
+            releases[p.normalize(first.path)]!.complete();
+
+            final results = await run;
+            expect(results, equals(List.filled(3, ExitCode.success.code)));
+
+            final running = stdoutLogs
+                .where((line) => line.startsWith('Running'))
+                .toList();
+            expect(running, hasLength(3));
+            expect(running[0], contains('in . ...'));
+            expect(running[1], contains('second'));
+            expect(running[2], contains('third'));
+            expect(
+              stderrLogs.map((line) => line.split(' ').last),
+              equals(['first', 'second', 'third']),
+            );
+          },
+        );
+
+        test('runs the packages of --recursive concurrently', () async {
+          final first = createPackage('first');
+          createPackage('second');
+          final release = Completer<void>();
+
+          Stream<TestEvent> blockingRunner({
+            List<String>? arguments,
+            String? workingDirectory,
+            Map<String, String>? environment,
+            bool runInShell = false,
+          }) async* {
+            startedPackages.add(workingDirectory!);
+            await release.future;
+            yield const DoneTestEvent(success: true, time: 0);
+            yield const ExitTestEvent(exitCode: 0, time: 0);
+          }
+
+          final run = TestCLIRunner.test(
+            cwd: rootDirectory.path,
+            recursive: true,
+            packageConcurrency: 2,
+            logger: logger,
+            testType: TestRunType.dart,
+            overrideTestRunner: blockingRunner,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+          );
+
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          expect(startedPackages, hasLength(2));
+          expect(startedPackages, contains(p.normalize(first.path)));
+
+          release.complete();
+          expect(await run, equals(List.filled(2, ExitCode.success.code)));
+        });
+
+        test('shows the packages relative to a working directory that moves '
+            'while the optimizer runs', () async {
+          final first = createPackage('first');
+          final second = createPackage('second');
+          final original = Directory.current;
+          addTearDown(() => Directory.current = original);
+          when(
+            () => hooks.preGen(
+              vars: any(named: 'vars'),
+              onVarsChanged: any(named: 'onVarsChanged'),
+              workingDirectory: any(named: 'workingDirectory'),
+            ),
+          ).thenAnswer((_) async => Directory.current = second.path);
+
+          await ProcessOverrides.runZoned(
+            () => TestCLIRunner.test(
+              cwd: p.relative(first.path),
+              workspace: true,
+              packageConcurrency: 2,
+              logger: logger,
+              testType: TestRunType.dart,
+              optimizer: TestOptimizer(
+                enabled: true,
+                buildGenerator: generatorBuilder(),
+              ),
+              overrideTestRunner: runner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            ),
+            runProcess:
+                (
+                  executable,
+                  arguments, {
+                  workingDirectory,
+                  runInShell = false,
+                }) async => ProcessResult(
+                  42,
+                  ExitCode.success.code,
+                  jsonEncode({
+                    'packages': [
+                      {'name': 'first', 'path': p.relative(first.path)},
+                      {'name': 'second', 'path': p.relative(second.path)},
+                    ],
+                  }),
+                  '',
+                ),
+          );
+
+          expect(
+            stdoutLogs.where((line) => line.startsWith('Running')),
+            equals([
+              'Running "dart test" in . ...\n',
+              'Running "dart test" in ${p.join('.', '..', 'second')} ...\n',
+            ]),
           );
         });
 

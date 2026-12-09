@@ -16,6 +16,8 @@ very_good test [arguments]
     --coverage                        Whether to collect coverage information.
 -r, --recursive                       Run tests recursively for all nested packages.
     --workspace                       Run tests for every package of the Pub workspace.
+    --package-concurrency             The number of packages tested at the same time, with --workspace or --recursive.
+                                      (defaults to "1")
     --[no-]optimization               Whether to apply optimizations for test performance.
                                       Automatically disabled when --platform is specified.
                                       Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.
@@ -75,6 +77,17 @@ very_good test --workspace
 ```
 
 `--workspace` cannot be combined with `--recursive`, and cannot target specific test files.
+
+### Testing packages concurrently
+
+With `--workspace` or `--recursive`, `--package-concurrency` tests several packages at the same time. The output keeps the order of the packages, as in a run that tests them one at a time.
+
+```sh
+# Test up to 3 packages of the Pub workspace at the same time
+very_good test --workspace --package-concurrency 3
+```
+
+Each package still runs up to `--concurrency` test suites at the same time, so the two values multiply.
 
 ### Machine-readable test reports
 

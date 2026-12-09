@@ -29,6 +29,8 @@ const expectedTestUsage = [
       '    --coverage                                               Whether to collect coverage information.\n'
       '-r, --recursive                                              Run tests recursively for all nested packages.\n'
       '    --workspace                                              Run tests for every package of the Pub workspace.\n'
+      '    --package-concurrency                                    The number of packages tested at the same time, with --workspace or --recursive.\n'
+      '                                                             (defaults to "1")\n'
       '    --[no-]optimization                                      Whether to apply optimizations for test performance.\n'
       '                                                             Automatically disabled when --platform is specified.\n'
       '                                                             Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.\n'
@@ -84,6 +86,7 @@ abstract class FlutterTestCommand {
     List<String>? reportOn,
     int? shardIndex,
     int? totalShards,
+    int packageConcurrency,
   });
 }
 
@@ -139,11 +142,13 @@ void main() {
           reportOn: any(named: 'reportOn'),
           shardIndex: any(named: 'shardIndex'),
           totalShards: any(named: 'totalShards'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).thenAnswer((_) async => [0]);
       when<dynamic>(() => argResults['concurrency']).thenReturn(concurrency);
       when<dynamic>(() => argResults['recursive']).thenReturn(false);
       when<dynamic>(() => argResults['workspace']).thenReturn(false);
+      when<dynamic>(() => argResults['package-concurrency']).thenReturn('1');
       when<dynamic>(() => argResults['coverage']).thenReturn(false);
       when<dynamic>(() => argResults['show-uncovered']).thenReturn(false);
       when<dynamic>(() => argResults['update-goldens']).thenReturn(false);
@@ -230,6 +235,7 @@ void main() {
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -257,6 +263,7 @@ void main() {
           stderr: any(named: 'stderr'),
           forceAnsi: any(named: 'forceAnsi'),
           reportOn: any(named: 'reportOn'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       );
     });
@@ -277,6 +284,7 @@ void main() {
             logger: any(named: 'logger'),
             stdout: any(named: 'stdout'),
             stderr: any(named: 'stderr'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).thenAnswer(
           (_) async => [ExitCode.success.code, ExitCode.unavailable.code],
@@ -301,6 +309,7 @@ void main() {
             logger: any(named: 'logger'),
             stdout: any(named: 'stdout'),
             stderr: any(named: 'stderr'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).thenThrow(exception);
         final result = await testCommand.run();
@@ -312,6 +321,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
         verify(() => logger.err('$exception')).called(1);
@@ -335,6 +345,7 @@ void main() {
               logger: any(named: 'logger'),
               stdout: any(named: 'stdout'),
               stderr: any(named: 'stderr'),
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).thenThrow(exception);
 
@@ -359,6 +370,24 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: 1,
+          ),
+        ).called(1);
+      });
+
+      test('passes --package-concurrency', () async {
+        when<dynamic>(() => argResults['workspace']).thenReturn(true);
+        when<dynamic>(() => argResults['package-concurrency']).thenReturn('3');
+        await testCommand.run();
+        verify(
+          () => flutterTest(
+            workspace: true,
+            optimizePerformance: true,
+            arguments: defaultArguments,
+            logger: logger,
+            stdout: logger.write,
+            stderr: logger.err,
+            packageConcurrency: 3,
           ),
         ).called(1);
       });
@@ -404,6 +433,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -419,6 +449,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -433,6 +464,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -447,6 +479,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -462,6 +495,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -481,6 +515,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -500,6 +535,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -519,6 +555,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -538,6 +575,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -559,6 +597,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -575,6 +614,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -590,6 +630,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -610,6 +651,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -630,6 +672,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -646,6 +689,7 @@ void main() {
             stdout: logger.write,
             stderr: logger.err,
             forceAnsi: true,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -667,6 +711,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -701,6 +746,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -723,6 +769,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -739,6 +786,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -754,6 +802,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -769,6 +818,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -790,6 +840,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -809,6 +860,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -827,6 +879,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -846,6 +899,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -869,6 +923,7 @@ void main() {
             logger: any(named: 'logger'),
             stdout: any(named: 'stdout'),
             stderr: any(named: 'stderr'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).thenThrow(exception);
         final result = await testCommand.run();
@@ -882,6 +937,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
         verify(
@@ -915,6 +971,7 @@ void main() {
             logger: any(named: 'logger'),
             stdout: any(named: 'stdout'),
             stderr: any(named: 'stderr'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).thenThrow(exception);
         final result = await testCommand.run();
@@ -950,6 +1007,7 @@ void main() {
               logger: any(named: 'logger'),
               stdout: any(named: 'stdout'),
               stderr: any(named: 'stderr'),
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).thenThrow(exception);
           final result = await testCommand.run();
@@ -963,6 +1021,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
           verify(
@@ -990,6 +1049,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -1011,6 +1071,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -1030,6 +1091,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -1053,6 +1115,7 @@ void main() {
               stdout: logger.write,
               stderr: logger.err,
               reportOn: ['routes'],
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -1076,6 +1139,7 @@ void main() {
               stdout: logger.write,
               stderr: logger.err,
               reportOn: ['lib', 'test'],
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -1099,6 +1163,7 @@ void main() {
               stdout: logger.write,
               stderr: logger.err,
               reportOn: ['lib', 'test'],
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
@@ -1126,6 +1191,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -1141,6 +1207,7 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -1160,6 +1227,7 @@ void main() {
           () => flutterTest(
             shardIndex: any(named: 'shardIndex'),
             totalShards: any(named: 'totalShards'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         );
       });
@@ -1293,6 +1361,7 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },
