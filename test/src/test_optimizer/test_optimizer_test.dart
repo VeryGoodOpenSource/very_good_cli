@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:mason/mason.dart';
 import 'package:mocktail/mocktail.dart';
@@ -77,6 +78,50 @@ void main() {
         buildGenerator: (_) async => generator,
       );
     }
+
+    test('generates one package at a time', () async {
+      var active = 0;
+      var maxActive = 0;
+      when(
+        () => hooks.preGen(
+          vars: any(named: 'vars'),
+          onVarsChanged: any(named: 'onVarsChanged'),
+          workingDirectory: any(named: 'workingDirectory'),
+        ),
+      ).thenAnswer((_) async {
+        maxActive = max(maxActive, ++active);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        active--;
+      });
+
+      final optimizer = buildOptimizer();
+      await Future.wait([
+        for (var i = 0; i < 3; i++)
+          optimizer.apply(packageRoot: tempDirectory.path, logger: logger),
+      ]);
+
+      expect(maxActive, equals(1));
+    });
+
+    test('generates the next package after one fails', () async {
+      when(
+        () => hooks.preGen(
+          vars: any(named: 'vars'),
+          onVarsChanged: any(named: 'onVarsChanged'),
+          workingDirectory: any(named: 'workingDirectory'),
+        ),
+      ).thenThrow(Exception('oops'));
+
+      final optimizer = buildOptimizer();
+      await expectLater(
+        optimizer.apply(packageRoot: tempDirectory.path, logger: logger),
+        throwsException,
+      );
+      await expectLater(
+        optimizer.apply(packageRoot: tempDirectory.path, logger: logger),
+        throwsException,
+      );
+    });
 
     group('exclusion globs', () {
       test('names the offending glob when it cannot be parsed', () {
