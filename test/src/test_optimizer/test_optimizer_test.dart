@@ -1,82 +1,46 @@
 import 'dart:io';
 
-import 'package:mason/mason.dart';
+import 'package:mason_logger/mason_logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:very_good_cli/src/test_optimizer/test_optimizer.dart';
 
-class _MockMasonGenerator extends Mock implements MasonGenerator;
-
-class _MockGeneratorHooks extends Mock implements GeneratorHooks;
-
 class _MockProgress extends Mock implements Progress;
 
 class _MockLogger extends Mock implements Logger;
 
-class _FakeGeneratorTarget extends Fake implements GeneratorTarget;
-
 void main() {
-  setUpAll(() {
-    registerFallbackValue(_FakeGeneratorTarget());
-    registerFallbackValue(FileConflictResolution.prompt);
-  });
-
   group(TestOptimizer, () {
     late Logger logger;
     late Progress progress;
-    late GeneratorHooks hooks;
-    late MasonGenerator generator;
-    late Directory tempDirectory;
+    late Directory packageRoot;
 
-    /// The vars the brick's pre-gen hook reports back for a package.
-    late Map<String, dynamic> preGenVars;
+    File bundle() =>
+        File(p.join(packageRoot.path, 'test', testOptimizerFileName));
 
-    tearDown(() => tempDirectory.deleteSync(recursive: true));
+    void writeTests(List<String> paths) {
+      for (final path in paths) {
+        File(p.join(packageRoot.path, 'test', path))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('void main() {}');
+      }
+    }
+
+    Future<TestOptimization> apply(TestOptimizer optimizer) =>
+        optimizer.apply(packageRoot: packageRoot.path, logger: logger);
 
     setUp(() {
-      tempDirectory = Directory.systemTemp.createTempSync();
-      Directory(p.join(tempDirectory.path, 'test')).createSync();
       logger = _MockLogger();
       progress = _MockProgress();
-      hooks = _MockGeneratorHooks();
-      generator = _MockMasonGenerator();
-      preGenVars = <String, dynamic>{
-        'tests': <dynamic>[
-          {'path': 'app/view/app_test.dart', 'identifier': '_a'},
-        ],
-        'notOptimizedTests': <dynamic>[],
-      };
-
       when(() => logger.progress(any())).thenReturn(progress);
-      when(() => generator.hooks).thenReturn(hooks);
-      when(
-        () => hooks.preGen(
-          vars: any(named: 'vars'),
-          onVarsChanged: any(named: 'onVarsChanged'),
-          workingDirectory: any(named: 'workingDirectory'),
-        ),
-      ).thenAnswer((invocation) async {
-        (invocation.namedArguments[#onVarsChanged]
-                as void Function(Map<String, dynamic> vars))
-            .call(preGenVars);
-      });
-      when(
-        () => generator.generate(
-          any(),
-          vars: any(named: 'vars'),
-          fileConflictResolution: any(named: 'fileConflictResolution'),
-        ),
-      ).thenAnswer((_) async => []);
+
+      packageRoot = Directory.systemTemp.createTempSync();
+      File(p.join(packageRoot.path, 'pubspec.yaml')).writeAsStringSync('');
+      writeTests(['app/view/app_test.dart']);
     });
 
-    TestOptimizer buildOptimizer({List<String>? exclude}) {
-      return TestOptimizer(
-        enabled: true,
-        exclude: exclude,
-        buildGenerator: (_) async => generator,
-      );
-    }
+    tearDown(() => packageRoot.deleteSync(recursive: true));
 
     group('exclusion globs', () {
       test('names the offending glob when it cannot be parsed', () {
@@ -115,217 +79,124 @@ void main() {
 
     group('.apply', () {
       test('generates nothing and is silent when disabled', () async {
-        final optimization = await const TestOptimizer.disabled().apply(
-          packageRoot: tempDirectory.path,
-          logger: logger,
-        );
+        final optimization = await apply(const TestOptimizer.disabled());
 
         expect(optimization, same(TestOptimization.none));
+        expect(bundle().existsSync(), isFalse);
         verifyZeroInteractions(logger);
-        verifyZeroInteractions(generator);
       });
 
-      test('reports progress and overwrites the bundle', () async {
-        await buildOptimizer().apply(
-          packageRoot: tempDirectory.path,
-          logger: logger,
-        );
+      test('reports progress and writes the bundle', () async {
+        await apply(TestOptimizer(enabled: true));
 
         verify(() => logger.progress('Optimizing tests')).called(1);
         verify(() => progress.complete()).called(1);
-        verify(
-          () => hooks.preGen(
-            vars: <String, dynamic>{'package-root': tempDirectory.path},
-            onVarsChanged: any(named: 'onVarsChanged'),
-            workingDirectory: tempDirectory.path,
-          ),
-        ).called(1);
-        verify(
-          () => generator.generate(
-            any(),
-            vars: preGenVars,
-            fileConflictResolution: FileConflictResolution.overwrite,
-          ),
-        ).called(1);
+        expect(
+          bundle().readAsStringSync(),
+          contains("import 'app/view/app_test.dart' as _a;"),
+        );
       });
 
-      test('completes the progress when generation throws', () async {
-        when(
-          () => generator.generate(
-            any(),
-            vars: any(named: 'vars'),
-            fileConflictResolution: any(named: 'fileConflictResolution'),
-          ),
-        ).thenThrow(Exception('oops'));
+      test('overwrites a stale bundle', () async {
+        bundle().writeAsStringSync('stale');
+
+        await apply(TestOptimizer(enabled: true));
+
+        expect(bundle().readAsStringSync(), isNot(contains('stale')));
+      });
+
+      test('completes the progress when planning throws', () async {
+        File(p.join(packageRoot.path, 'pubspec.yaml')).deleteSync();
 
         await expectLater(
-          buildOptimizer().apply(
-            packageRoot: tempDirectory.path,
-            logger: logger,
-          ),
-          throwsException,
+          apply(TestOptimizer(enabled: true)),
+          throwsA(isA<FileSystemException>()),
         );
+
         verify(() => progress.complete()).called(1);
       });
 
-      test('carries the tests the hook kept out of the bundle', () async {
-        preGenVars['notOptimizedTests'] = <dynamic>['tagged_test.dart'];
+      test('carries the tests the plan kept out of the bundle', () async {
+        File(p.join(packageRoot.path, 'test', 'tagged_test.dart'))
+            .writeAsStringSync(
+              "@Tags(['skip_very_good_optimization'])\nlibrary;\n"
+              'void main() {}',
+            );
 
-        final optimization = await buildOptimizer().apply(
-          packageRoot: tempDirectory.path,
-          logger: logger,
-        );
+        final optimization = await apply(TestOptimizer(enabled: true));
 
-        expect(optimization.packageRoot, equals(tempDirectory.path));
         expect(optimization.serialTests, equals(['tagged_test.dart']));
+        expect(
+          bundle().readAsStringSync(),
+          isNot(contains('tagged_test.dart')),
+        );
       });
 
-      test('forwards the shard to the hook', () async {
-        final optimization = await TestOptimizer(
-          enabled: true,
-          buildGenerator: (_) async => generator,
-          shardIndex: 2,
-          totalShards: 3,
-        ).apply(packageRoot: tempDirectory.path, logger: logger);
+      test('keeps one shard of the suite in the bundle', () async {
+        writeTests(['b_test.dart', 'c_test.dart']);
 
-        verify(
-          () => hooks.preGen(
-            vars: {
-              'package-root': tempDirectory.path,
-              'shard-index': 2,
-              'total-shards': 3,
-            },
-            onVarsChanged: any(named: 'onVarsChanged'),
-            workingDirectory: tempDirectory.path,
-          ),
-        ).called(1);
+        final optimization = await apply(
+          TestOptimizer(enabled: true, shardIndex: 2, totalShards: 3),
+        );
+
+        final content = bundle().readAsStringSync();
+        expect(content, contains("'b_test.dart'"));
+        expect(content, isNot(contains("'app/view/app_test.dart'")));
+        expect(content, isNot(contains("'c_test.dart'")));
         expect(optimization.shardIndex, equals(2));
       });
 
-      test('leaves the shard vars out when not sharding', () async {
-        final optimization = await buildOptimizer().apply(
-          packageRoot: tempDirectory.path,
-          logger: logger,
-        );
-
-        verify(
-          () => hooks.preGen(
-            vars: {'package-root': tempDirectory.path},
-            onVarsChanged: any(named: 'onVarsChanged'),
-            workingDirectory: tempDirectory.path,
-          ),
-        ).called(1);
-        expect(optimization.shardIndex, isNull);
-      });
-
       test('moves tests matching a glob out of the bundle', () async {
-        preGenVars['tests'] = <dynamic>[
-          {
-            'path': 'app/view/app_test.dart',
-            'identifier': '_a',
-            'groupArguments': ", tags: ['slow']",
-          },
-          {
-            'path': 'integration/login_test.dart',
-            'identifier': '_b',
-            'groupArguments': '',
-          },
-        ];
+        writeTests([
+          'integration/login_test.dart',
+          'integration/a/b_test.dart',
+        ]);
 
-        final optimization = await buildOptimizer(
-          exclude: const ['test/integration'],
-        ).apply(packageRoot: tempDirectory.path, logger: logger);
+        final optimization = await apply(
+          TestOptimizer(enabled: true, exclude: const ['test/integration']),
+        );
 
         expect(
           optimization.serialTests,
-          equals(['integration/login_test.dart']),
+          unorderedEquals([
+            'integration/login_test.dart',
+            'integration/a/b_test.dart',
+          ]),
         );
-        verify(
-          () => generator.generate(
-            any(),
-            vars: <String, dynamic>{
-              'tests': [
-                {
-                  'path': 'app/view/app_test.dart',
-                  'identifier': '_a',
-                  'groupArguments': ", tags: ['slow']",
-                },
-              ],
-              'notOptimizedTests': ['integration/login_test.dart'],
-            },
-            fileConflictResolution: FileConflictResolution.overwrite,
-          ),
-        ).called(1);
+        final content = bundle().readAsStringSync();
+        expect(content, contains("'app/view/app_test.dart'"));
+        expect(content, isNot(contains('integration')));
       });
 
       test('keeps tests the globs do not match in the bundle', () async {
-        final optimization = await buildOptimizer(
-          exclude: const ['test/integration'],
-        ).apply(packageRoot: tempDirectory.path, logger: logger);
+        final optimization = await apply(
+          TestOptimizer(enabled: true, exclude: const ['test/integration']),
+        );
 
         expect(optimization.serialTests, isEmpty);
         expect(
-          optimization.testTargets,
-          equals([p.join('test', testOptimizerFileName)]),
+          bundle().readAsStringSync(),
+          contains("'app/view/app_test.dart'"),
         );
       });
 
-      test('`**` matches nested tests only', () async {
-        preGenVars['tests'] = <dynamic>[
-          {'path': 'root_test.dart', 'identifier': '_a'},
-          {'path': 'nested/deep_test.dart', 'identifier': '_b'},
-        ];
+      test('`*` matches top-level tests only', () async {
+        writeTests(['login_test.dart', 'integration/login_test.dart']);
 
-        final optimization = await buildOptimizer(exclude: const ['test/*/**'])
-            .apply(packageRoot: tempDirectory.path, logger: logger);
-
-        expect(optimization.serialTests, equals(['nested/deep_test.dart']));
-      });
-
-      test('leaves the hook vars alone when there are no globs', () async {
-        await buildOptimizer().apply(
-          packageRoot: tempDirectory.path,
-          logger: logger,
+        final optimization = await apply(
+          TestOptimizer(enabled: true, exclude: const ['test/*_test.dart']),
         );
 
-        verify(
-          () => generator.generate(
-            any(),
-            vars: preGenVars,
-            fileConflictResolution: FileConflictResolution.overwrite,
-          ),
-        ).called(1);
-      });
-
-      test('leaves the hook vars alone when it reported no tests', () async {
-        preGenVars.remove('tests');
-
-        await buildOptimizer(exclude: const ['test/integration'])
-            .apply(packageRoot: tempDirectory.path, logger: logger);
-
-        verify(
-          () => generator.generate(
-            any(),
-            vars: preGenVars,
-            fileConflictResolution: FileConflictResolution.overwrite,
-          ),
-        ).called(1);
+        expect(optimization.serialTests, equals(['login_test.dart']));
       });
     });
 
     group('.isEmptyShard', () {
-      Future<TestOptimization> shard(int index) {
-        return TestOptimizer(
-          enabled: true,
-          buildGenerator: (_) async => generator,
-          shardIndex: index,
-          totalShards: 3,
-        ).apply(packageRoot: tempDirectory.path, logger: logger);
-      }
+      Future<TestOptimization> shard(int index) => apply(
+        TestOptimizer(enabled: true, shardIndex: index, totalShards: 3),
+      );
 
       test('is true when the shard holds no tests at all', () async {
-        preGenVars['tests'] = <dynamic>[];
-
         expect((await shard(3)).isEmptyShard, isTrue);
       });
 
@@ -334,21 +205,23 @@ void main() {
       });
 
       test('is false when the shard only holds tests kept out', () async {
-        preGenVars['tests'] = <dynamic>[];
-        preGenVars['notOptimizedTests'] = <dynamic>['tagged_test.dart'];
-
-        expect((await shard(2)).isEmptyShard, isFalse);
-      });
-
-      test('is false for an empty package that is not sharded', () async {
-        preGenVars['tests'] = <dynamic>[];
-
-        final optimization = await buildOptimizer().apply(
-          packageRoot: tempDirectory.path,
-          logger: logger,
+        final optimization = await apply(
+          TestOptimizer(
+            enabled: true,
+            exclude: const ['test/app'],
+            shardIndex: 1,
+            totalShards: 3,
+          ),
         );
 
         expect(optimization.isEmptyShard, isFalse);
+      });
+
+      test('is false for an empty package that is not sharded', () async {
+        File(p.join(packageRoot.path, 'test', 'app', 'view', 'app_test.dart'))
+            .deleteSync();
+
+        expect((await apply(TestOptimizer(enabled: true))).isEmptyShard, false);
       });
 
       test('is false when nothing was optimized', () {
@@ -357,61 +230,52 @@ void main() {
     });
 
     group('.testTargets', () {
-      Future<TestOptimization> optimize({List<String>? exclude}) {
-        return buildOptimizer(exclude: exclude)
-            .apply(packageRoot: tempDirectory.path, logger: logger);
-      }
-
       test('is empty when nothing was optimized', () {
         expect(TestOptimization.none.testTargets, isEmpty);
       });
 
       test('runs the bundle alone', () async {
         expect(
-          (await optimize()).testTargets,
+          (await apply(TestOptimizer(enabled: true))).testTargets,
           equals([p.join('test', testOptimizerFileName)]),
         );
       });
 
       test('runs the bundle before the tests kept out of it', () async {
-        preGenVars['notOptimizedTests'] = <dynamic>['tagged_test.dart'];
+        writeTests(['integration/login_test.dart']);
+
+        final optimization = await apply(
+          TestOptimizer(enabled: true, exclude: const ['test/integration']),
+        );
 
         expect(
-          (await optimize()).testTargets,
+          optimization.testTargets,
           equals([
             p.join('test', testOptimizerFileName),
-            p.join('test', 'tagged_test.dart'),
-          ]),
-        );
-      });
-
-      test('skips the bundle once every test has been excluded', () async {
-        preGenVars['tests'] = <dynamic>[
-          {'path': 'integration/login_test.dart', 'identifier': '_a'},
-        ];
-
-        expect(
-          (await optimize(exclude: const ['test/integration'])).testTargets,
-          equals([
             p.joinAll(['test', 'integration', 'login_test.dart']),
           ]),
         );
       });
 
-      test('runs the bundle when the package has no tests at all', () async {
-        preGenVars['tests'] = <dynamic>[];
+      test('skips the bundle once every test has been excluded', () async {
+        final optimization = await apply(
+          TestOptimizer(enabled: true, exclude: const ['test/app']),
+        );
 
         expect(
-          (await optimize()).testTargets,
-          equals([p.join('test', testOptimizerFileName)]),
+          optimization.testTargets,
+          equals([
+            p.joinAll(['test', 'app', 'view', 'app_test.dart']),
+          ]),
         );
       });
 
-      test('runs the bundle when the hook reported no tests key', () async {
-        preGenVars.remove('tests');
+      test('runs the bundle when the package has no tests at all', () async {
+        File(p.join(packageRoot.path, 'test', 'app', 'view', 'app_test.dart'))
+            .deleteSync();
 
         expect(
-          (await optimize()).testTargets,
+          (await apply(TestOptimizer(enabled: true))).testTargets,
           equals([p.join('test', testOptimizerFileName)]),
         );
       });
@@ -421,10 +285,7 @@ void main() {
       late TestOptimization optimization;
 
       setUp(() async {
-        optimization = await buildOptimizer().apply(
-          packageRoot: tempDirectory.path,
-          logger: logger,
-        );
+        optimization = await apply(TestOptimizer(enabled: true));
       });
 
       test('restores the file a bundled test was written in', () {
@@ -488,17 +349,12 @@ void main() {
 
     group('.cleanUp', () {
       test('deletes the generated bundle', () async {
-        final bundle = File(
-          p.join(tempDirectory.path, 'test', testOptimizerFileName),
-        )..createSync();
+        final optimization = await apply(TestOptimizer(enabled: true));
+        expect(bundle().existsSync(), isTrue);
 
-        final optimization = await buildOptimizer().apply(
-          packageRoot: tempDirectory.path,
-          logger: logger,
-        );
         await optimization.cleanUp();
 
-        expect(bundle.existsSync(), isFalse);
+        expect(bundle().existsSync(), isFalse);
       });
 
       test('does nothing when nothing was optimized', () async {
@@ -506,10 +362,7 @@ void main() {
       });
 
       test('is safe to call when the bundle is already gone', () async {
-        final optimization = await buildOptimizer().apply(
-          packageRoot: tempDirectory.path,
-          logger: logger,
-        );
+        final optimization = await apply(TestOptimizer(enabled: true));
 
         await optimization.cleanUp();
         await expectLater(optimization.cleanUp(), completes);

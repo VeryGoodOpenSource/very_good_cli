@@ -9,10 +9,6 @@ updates:
     schedule:
       interval: "weekly"
   - package-ecosystem: "pub"
-    directory: "/bricks/test_optimizer/hooks"
-    schedule:
-      interval: "daily"
-  - package-ecosystem: "pub"
     directory: "/tool/spdx_license/hooks"
     schedule:
       interval: "daily"

@@ -1,5 +1,5 @@
-import 'package:hooks/dart_identifier_generator.dart';
 import 'package:test/test.dart';
+import 'package:very_good_cli/src/test_optimizer/dart_identifier_generator.dart';
 
 void main() {
   group(DartIdentifierGenerator, () {

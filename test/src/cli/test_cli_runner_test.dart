@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mason/mason.dart';
+import 'package:mason_logger/mason_logger.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart' as p;
 import 'package:stack_trace/stack_trace.dart' as stack_trace;
@@ -15,15 +15,9 @@ import 'package:very_good_test_runner/very_good_test_runner.dart';
 
 import '../../fixtures/fixtures.dart';
 
-class _MockMasonGenerator extends Mock implements MasonGenerator;
-
-class _MockGeneratorHooks extends Mock implements GeneratorHooks;
-
 class _MockProgress extends Mock implements Progress;
 
 class _MockLogger extends Mock implements Logger;
-
-class _FakeGeneratorTarget extends Fake implements GeneratorTarget;
 
 void main() {
   group(TestRunType, () {
@@ -47,11 +41,6 @@ void main() {
   });
 
   group(TestCLIRunner, () {
-    setUpAll(() {
-      registerFallbackValue(_FakeGeneratorTarget());
-      registerFallbackValue(FileConflictResolution.prompt);
-    });
-
     group('.validateTarget', () {
       late Logger logger;
       late Directory targetDirectory;
@@ -259,8 +248,6 @@ void main() {
     group('.test', () {
       late Progress progress;
       late Logger logger;
-      late GeneratorHooks hooks;
-      late MasonGenerator generator;
       late List<String> stdoutLogs;
       late List<String> stderrLogs;
       late List<String> testRunnerArgs;
@@ -287,32 +274,30 @@ void main() {
             ..createSync(recursive: true)
             ..writeAsStringSync('{"coverage":[]}');
 
-      GeneratorBuilder generatorBuilder() {
-        return (bundle) async => generator;
+      /// Writes a test file for each of [paths] under the `test` directory of
+      /// [root], opting out of the optimized bundle those in [notOptimized].
+      void writeTests(
+        Directory root,
+        List<String> paths, {
+        List<String> notOptimized = const [],
+      }) {
+        for (final path in [...paths, ...notOptimized]) {
+          File(p.join(root.path, 'test', path))
+            ..createSync(recursive: true)
+            ..writeAsStringSync(
+              notOptimized.contains(path)
+                  ? "@Tags(['skip_very_good_optimization'])\n"
+                        'library;\n\nvoid main() {}\n'
+                  : 'void main() {}\n',
+            );
+        }
       }
 
       setUp(() {
         logger = _MockLogger();
         progress = _MockProgress();
-        hooks = _MockGeneratorHooks();
-        generator = _MockMasonGenerator();
 
         when(() => logger.progress(any())).thenReturn(progress);
-        when(() => generator.hooks).thenReturn(hooks);
-        when(
-          () => hooks.preGen(
-            vars: any(named: 'vars'),
-            onVarsChanged: any(named: 'onVarsChanged'),
-            workingDirectory: any(named: 'workingDirectory'),
-          ),
-        ).thenAnswer((_) async {});
-        when(
-          () => generator.generate(
-            any(),
-            vars: any(named: 'vars'),
-            fileConflictResolution: any(named: 'fileConflictResolution'),
-          ),
-        ).thenAnswer((_) async => []);
 
         testRunnerArgs = [];
         stdoutLogs = [];
@@ -337,31 +322,14 @@ void main() {
                 final tempDirectory = Directory.systemTemp.createTempSync();
                 addTearDown(() => tempDirectory.deleteSync(recursive: true));
 
-                final updatedVars = <String, dynamic>{
-                  'package-root': tempDirectory.path,
-                  'foo': 'bar',
-                };
-
                 File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
                 Directory(p.join(tempDirectory.path, 'test')).createSync();
-                when(
-                  () => hooks.preGen(
-                    vars: any(named: 'vars'),
-                    onVarsChanged: any(named: 'onVarsChanged'),
-                    workingDirectory: any(named: 'workingDirectory'),
-                  ),
-                ).thenAnswer((invocation) async {
-                  (invocation.namedArguments[#onVarsChanged]
-                          as void Function(Map<String, dynamic> vars))
-                      .call(updatedVars);
-                });
                 ProcessSignalOverrides.current?.addSIGINT();
                 await testRunner(
                   cwd: tempDirectory.path,
                   logger: logger,
                   stdout: stdoutLogs.add,
                   stderr: stderrLogs.add,
-                  buildGenerator: generatorBuilder(),
                   optimizePerformance: true,
                 );
                 final filePath = p.join(
@@ -642,7 +610,7 @@ void main() {
           // listeners, so a SIGINT fired while [_testPackage] awaited
           // [coverageReport.clean] or [optimizer.apply] would be dropped
           // and the test subprocess would start and never be signalled.
-          // Fire SIGINT from inside the preGen stub — which runs during
+          // Fire SIGINT from inside the progress stub — which runs during
           // [optimizer.apply], before [_testCommand] subscribes — and prove
           // the runner is never asked for its stream.
           final streamController = StreamController<ProcessSignal>();
@@ -651,23 +619,10 @@ void main() {
             addTearDown(() => tempDirectory.deleteSync(recursive: true));
 
             File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
-            Directory(p.join(tempDirectory.path, 'test')).createSync();
-            when(
-              () => hooks.preGen(
-                vars: any(named: 'vars'),
-                onVarsChanged: any(named: 'onVarsChanged'),
-                workingDirectory: any(named: 'workingDirectory'),
-              ),
-            ).thenAnswer((invocation) async {
+            writeTests(tempDirectory, ['a_test.dart']);
+            when(() => logger.progress(any())).thenAnswer((_) {
               ProcessSignalOverrides.current?.addSIGINT();
-              (invocation.namedArguments[#onVarsChanged]
-                      as void Function(Map<String, dynamic> vars))
-                  .call(<String, dynamic>{
-                    'package-root': tempDirectory.path,
-                    'tests': [
-                      {'path': 'a_test.dart', 'identifier': 'a'},
-                    ],
-                  });
+              return progress;
             });
 
             var runnerCalled = false;
@@ -688,10 +643,7 @@ void main() {
                 logger: logger,
                 stdout: stdoutLogs.add,
                 stderr: stderrLogs.add,
-                optimizer: TestOptimizer(
-                  enabled: true,
-                  buildGenerator: generatorBuilder(),
-                ),
+                optimizer: TestOptimizer(enabled: true),
                 overrideTestRunner: runner,
               ),
               completion(equals([ExitCode.success.code])),
@@ -2064,29 +2016,17 @@ void main() {
         expect(testRunnerArgs, equals(['--coverage', '--coverage']));
       });
 
-      test('passes shard vars to the generator', () async {
+      test('bundles only the tests of the shard', () async {
         final tempDirectory = Directory.systemTemp.createTempSync();
         addTearDown(() => tempDirectory.deleteSync(recursive: true));
 
         File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
-        Directory(p.join(tempDirectory.path, 'test')).createSync();
-        when(
-          () => hooks.preGen(
-            vars: any(named: 'vars'),
-            onVarsChanged: any(named: 'onVarsChanged'),
-            workingDirectory: any(named: 'workingDirectory'),
-          ),
-        ).thenAnswer((invocation) async {
-          (invocation.namedArguments[#onVarsChanged]
-                  as void Function(Map<String, dynamic> vars))
-              .call(<String, dynamic>{
-                'package-root': tempDirectory.path,
-                'tests': [
-                  {'path': 'a_test.dart', 'identifier': 'a'},
-                ],
-              });
-        });
+        writeTests(tempDirectory, [
+          for (final name in ['a', 'b', 'c', 'd', 'e', 'f'])
+            '${name}_test.dart',
+        ]);
 
+        late String bundle;
         await expectLater(
           TestCLIRunner.test(
             testType: TestRunType.flutter,
@@ -2096,7 +2036,6 @@ void main() {
             stderr: stderrLogs.add,
             optimizer: TestOptimizer(
               enabled: true,
-              buildGenerator: generatorBuilder(),
               shardIndex: 2,
               totalShards: 3,
             ),
@@ -2105,22 +2044,18 @@ void main() {
                 const DoneTestEvent(success: true, time: 0),
                 const ExitTestEvent(exitCode: 0, time: 0),
               ]),
+              onStart: () => bundle = File(
+                p.join(tempDirectory.path, 'test', '.test_optimizer.dart'),
+              ).readAsStringSync(),
             ),
           ),
           completion(equals([ExitCode.success.code])),
         );
 
-        verify(
-          () => hooks.preGen(
-            vars: <String, dynamic>{
-              'package-root': tempDirectory.path,
-              'shard-index': 2,
-              'total-shards': 3,
-            },
-            onVarsChanged: any(named: 'onVarsChanged'),
-            workingDirectory: tempDirectory.path,
-          ),
-        ).called(1);
+        expect(bundle, contains("import 'b_test.dart'"));
+        expect(bundle, contains("import 'e_test.dart'"));
+        expect(bundle, isNot(contains("import 'a_test.dart'")));
+        expect(bundle, isNot(contains("import 'c_test.dart'")));
       });
 
       test(
@@ -2131,21 +2066,6 @@ void main() {
 
           File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
           Directory(p.join(tempDirectory.path, 'test')).createSync();
-          when(
-            () => hooks.preGen(
-              vars: any(named: 'vars'),
-              onVarsChanged: any(named: 'onVarsChanged'),
-              workingDirectory: any(named: 'workingDirectory'),
-            ),
-          ).thenAnswer((invocation) async {
-            (invocation.namedArguments[#onVarsChanged]
-                    as void Function(Map<String, dynamic> vars))
-                .call(<String, dynamic>{
-                  'package-root': tempDirectory.path,
-                  'tests': <Map<String, String>>[],
-                  'notOptimizedTests': <String>[],
-                });
-          });
 
           await expectLater(
             TestCLIRunner.test(
@@ -2156,7 +2076,6 @@ void main() {
               stderr: stderrLogs.add,
               optimizer: TestOptimizer(
                 enabled: true,
-                buildGenerator: generatorBuilder(),
                 shardIndex: 3,
                 totalShards: 3,
               ),
@@ -2181,21 +2100,6 @@ void main() {
 
         File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
         Directory(p.join(tempDirectory.path, 'test')).createSync();
-        when(
-          () => hooks.preGen(
-            vars: any(named: 'vars'),
-            onVarsChanged: any(named: 'onVarsChanged'),
-            workingDirectory: any(named: 'workingDirectory'),
-          ),
-        ).thenAnswer((invocation) async {
-          (invocation.namedArguments[#onVarsChanged]
-                  as void Function(Map<String, dynamic> vars))
-              .call(<String, dynamic>{
-                'package-root': tempDirectory.path,
-                'tests': <Map<String, String>>[],
-                'notOptimizedTests': <String>[],
-              });
-        });
 
         await expectLater(
           TestCLIRunner.test(
@@ -2206,7 +2110,6 @@ void main() {
             stderr: stderrLogs.add,
             optimizer: TestOptimizer(
               enabled: true,
-              buildGenerator: generatorBuilder(),
               shardIndex: 9,
               totalShards: 9,
             ),
@@ -2232,22 +2135,11 @@ void main() {
           addTearDown(() => tempDirectory.deleteSync(recursive: true));
 
           File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
-          Directory(p.join(tempDirectory.path, 'test')).createSync();
-          when(
-            () => hooks.preGen(
-              vars: any(named: 'vars'),
-              onVarsChanged: any(named: 'onVarsChanged'),
-              workingDirectory: any(named: 'workingDirectory'),
-            ),
-          ).thenAnswer((invocation) async {
-            (invocation.namedArguments[#onVarsChanged]
-                    as void Function(Map<String, dynamic> vars))
-                .call(<String, dynamic>{
-                  'package-root': tempDirectory.path,
-                  'tests': <Map<String, String>>[],
-                  'notOptimizedTests': <String>['skip0_test.dart'],
-                });
-          });
+          writeTests(
+            tempDirectory,
+            ['a_test.dart'],
+            notOptimized: ['skip0_test.dart'],
+          );
 
           await expectLater(
             TestCLIRunner.test(
@@ -2258,7 +2150,6 @@ void main() {
               stderr: stderrLogs.add,
               optimizer: TestOptimizer(
                 enabled: true,
-                buildGenerator: generatorBuilder(),
                 shardIndex: 2,
                 totalShards: 2,
               ),
@@ -2288,23 +2179,11 @@ void main() {
           addTearDown(() => tempDirectory.deleteSync(recursive: true));
 
           File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
-          Directory(p.join(tempDirectory.path, 'test')).createSync();
-          when(
-            () => hooks.preGen(
-              vars: any(named: 'vars'),
-              onVarsChanged: any(named: 'onVarsChanged'),
-              workingDirectory: any(named: 'workingDirectory'),
-            ),
-          ).thenAnswer((invocation) async {
-            (invocation.namedArguments[#onVarsChanged]
-                    as void Function(Map<String, dynamic> vars))
-                .call(<String, dynamic>{
-                  'package-root': tempDirectory.path,
-                  'tests': [
-                    {'path': 'golden_test.dart', 'identifier': 'golden'},
-                  ],
-                });
-          });
+          writeTests(tempDirectory, [
+            'a_test.dart',
+            'golden_test.dart',
+            'z_test.dart',
+          ]);
         });
 
         test('succeeds when sharding', () async {
@@ -2317,7 +2196,6 @@ void main() {
               stderr: stderrLogs.add,
               optimizer: TestOptimizer(
                 enabled: true,
-                buildGenerator: generatorBuilder(),
                 shardIndex: 2,
                 totalShards: 3,
               ),
@@ -2342,7 +2220,6 @@ void main() {
               stderr: stderrLogs.add,
               optimizer: TestOptimizer(
                 enabled: true,
-                buildGenerator: generatorBuilder(),
                 shardIndex: 2,
                 totalShards: 3,
               ),
@@ -2374,10 +2251,7 @@ void main() {
                 logger: logger,
                 stdout: stdoutLogs.add,
                 stderr: stderrLogs.add,
-                optimizer: TestOptimizer(
-                  enabled: true,
-                  buildGenerator: generatorBuilder(),
-                ),
+                optimizer: TestOptimizer(enabled: true),
                 collectCoverage: collectCoverage,
                 arguments: ['--exclude-tags', 'golden'],
                 overrideTestRunner: testRunner(
@@ -2396,26 +2270,8 @@ void main() {
         final tempDirectory = Directory.systemTemp.createTempSync();
         addTearDown(() => tempDirectory.deleteSync(recursive: true));
 
-        final originalVars = <String, dynamic>{
-          'package-root': tempDirectory.path,
-        };
-        final updatedVars = <String, dynamic>{
-          'package-root': tempDirectory.path,
-          'foo': 'bar',
-        };
         File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
         Directory(p.join(tempDirectory.path, 'test')).createSync();
-        when(
-          () => hooks.preGen(
-            vars: any(named: 'vars'),
-            onVarsChanged: any(named: 'onVarsChanged'),
-            workingDirectory: any(named: 'workingDirectory'),
-          ),
-        ).thenAnswer((invocation) async {
-          (invocation.namedArguments[#onVarsChanged]
-                  as void Function(Map<String, dynamic> vars))
-              .call(updatedVars);
-        });
         await expectLater(
           TestCLIRunner.test(
             testType: TestRunType.flutter,
@@ -2423,10 +2279,7 @@ void main() {
             logger: logger,
             stdout: stdoutLogs.add,
             stderr: stderrLogs.add,
-            optimizer: TestOptimizer(
-              enabled: true,
-              buildGenerator: generatorBuilder(),
-            ),
+            optimizer: TestOptimizer(enabled: true),
             overrideTestRunner: testRunner(
               Stream.fromIterable([
                 const DoneTestEvent(success: true, time: 0),
@@ -2448,20 +2301,6 @@ void main() {
           equals([p.join('test', '.test_optimizer.dart')]),
         );
         verify(() => logger.progress('Optimizing tests')).called(1);
-        verify(
-          () => hooks.preGen(
-            vars: originalVars,
-            onVarsChanged: any(named: 'onVarsChanged'),
-            workingDirectory: tempDirectory.path,
-          ),
-        ).called(1);
-        verify(
-          () => generator.generate(
-            any(),
-            vars: updatedVars,
-            fileConflictResolution: FileConflictResolution.overwrite,
-          ),
-        ).called(1);
         verify(() => progress.complete()).called(1);
       });
 
@@ -2558,26 +2397,15 @@ void main() {
           final tempDirectory = Directory.systemTemp.createTempSync();
           addTearDown(() => tempDirectory.deleteSync(recursive: true));
 
-          final updatedVars = <String, dynamic>{
-            'package-root': tempDirectory.path,
-            'notOptimizedTests': [
-              p.join('app', 'view', 'app_test.dart'),
-              p.join('app', 'cubit', 'cubit_test.dart'),
-            ],
-          };
           File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
-          Directory(p.join(tempDirectory.path, 'test')).createSync();
-          when(
-            () => hooks.preGen(
-              vars: any(named: 'vars'),
-              onVarsChanged: any(named: 'onVarsChanged'),
-              workingDirectory: any(named: 'workingDirectory'),
-            ),
-          ).thenAnswer((invocation) async {
-            (invocation.namedArguments[#onVarsChanged]
-                    as void Function(Map<String, dynamic> vars))
-                .call(updatedVars);
-          });
+          writeTests(
+            tempDirectory,
+            ['optimized_test.dart'],
+            notOptimized: [
+              'app/view/app_test.dart',
+              'app/cubit/cubit_test.dart',
+            ],
+          );
           await expectLater(
             TestCLIRunner.test(
               testType: TestRunType.flutter,
@@ -2585,10 +2413,7 @@ void main() {
               logger: logger,
               stdout: stdoutLogs.add,
               stderr: stderrLogs.add,
-              optimizer: TestOptimizer(
-                enabled: true,
-                buildGenerator: generatorBuilder(),
-              ),
+              optimizer: TestOptimizer(enabled: true),
               overrideTestRunner: testRunner(
                 Stream.fromIterable([
                   const DoneTestEvent(success: true, time: 0),
@@ -2609,8 +2434,8 @@ void main() {
             testRunnerArgs,
             equals([
               p.join('test', '.test_optimizer.dart'),
-              p.join('test', 'app', 'view', 'app_test.dart'),
               p.join('test', 'app', 'cubit', 'cubit_test.dart'),
+              p.join('test', 'app', 'view', 'app_test.dart'),
             ]),
           );
         },
@@ -2623,23 +2448,8 @@ void main() {
           final tempDirectory = Directory.systemTemp.createTempSync();
           addTearDown(() => tempDirectory.deleteSync(recursive: true));
 
-          final updatedVars = <String, dynamic>{
-            'package-root': tempDirectory.path,
-            'notOptimizedTests': <String>[],
-          };
           File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
-          Directory(p.join(tempDirectory.path, 'test')).createSync();
-          when(
-            () => hooks.preGen(
-              vars: any(named: 'vars'),
-              onVarsChanged: any(named: 'onVarsChanged'),
-              workingDirectory: any(named: 'workingDirectory'),
-            ),
-          ).thenAnswer((invocation) async {
-            (invocation.namedArguments[#onVarsChanged]
-                    as void Function(Map<String, dynamic> vars))
-                .call(updatedVars);
-          });
+          writeTests(tempDirectory, ['optimized_test.dart']);
           await expectLater(
             TestCLIRunner.test(
               testType: TestRunType.flutter,
@@ -2647,10 +2457,7 @@ void main() {
               logger: logger,
               stdout: stdoutLogs.add,
               stderr: stderrLogs.add,
-              optimizer: TestOptimizer(
-                enabled: true,
-                buildGenerator: generatorBuilder(),
-              ),
+              optimizer: TestOptimizer(enabled: true),
               overrideTestRunner: testRunner(
                 Stream.fromIterable([
                   const DoneTestEvent(success: true, time: 0),
@@ -2685,21 +2492,10 @@ void main() {
 
         tearDown(() => tempDirectory.deleteSync(recursive: true));
 
-        void stubPreGen(Map<String, dynamic> updatedVars) {
-          when(
-            () => hooks.preGen(
-              vars: any(named: 'vars'),
-              onVarsChanged: any(named: 'onVarsChanged'),
-              workingDirectory: any(named: 'workingDirectory'),
-            ),
-          ).thenAnswer((invocation) async {
-            (invocation.namedArguments[#onVarsChanged]
-                    as void Function(Map<String, dynamic> vars))
-                .call(updatedVars);
-          });
-        }
-
-        Future<List<int>> runTests(List<String> excludeOptimization) {
+        Future<List<int>> runTests(
+          List<String> excludeOptimization, {
+          void Function()? onStart,
+        }) {
           return TestCLIRunner.test(
             testType: TestRunType.flutter,
             cwd: tempDirectory.path,
@@ -2709,29 +2505,31 @@ void main() {
             optimizer: TestOptimizer(
               enabled: true,
               exclude: excludeOptimization,
-              buildGenerator: generatorBuilder(),
             ),
             overrideTestRunner: testRunner(
               Stream.fromIterable([
                 const DoneTestEvent(success: true, time: 0),
                 const ExitTestEvent(exitCode: 0, time: 0),
               ]),
+              onStart: onStart,
             ),
           );
         }
 
         test('runs matching tests outside of the optimized bundle', () async {
-          stubPreGen(<String, dynamic>{
-            'package-root': tempDirectory.path,
-            'tests': [
-              {'path': 'app/view/app_test.dart', 'identifier': '_a'},
-              {'path': 'integration/login_test.dart', 'identifier': '_b'},
-            ],
-            'notOptimizedTests': <String>[],
-          });
+          writeTests(tempDirectory, [
+            'app/view/app_test.dart',
+            'integration/login_test.dart',
+          ]);
 
+          late String bundle;
           await expectLater(
-            runTests(['test/integration']),
+            runTests(
+              ['test/integration'],
+              onStart: () => bundle = File(
+                p.join(tempDirectory.path, 'test', '.test_optimizer.dart'),
+              ).readAsStringSync(),
+            ),
             completion(equals([ExitCode.success.code])),
           );
 
@@ -2742,31 +2540,14 @@ void main() {
               p.joinAll(['test', 'integration', 'login_test.dart']),
             ]),
           );
-          verify(
-            () => generator.generate(
-              any(),
-              vars: <String, dynamic>{
-                'package-root': tempDirectory.path,
-                'tests': [
-                  {'path': 'app/view/app_test.dart', 'identifier': '_a'},
-                ],
-                'notOptimizedTests': ['integration/login_test.dart'],
-              },
-              fileConflictResolution: FileConflictResolution.overwrite,
-            ),
-          ).called(1);
+          expect(bundle, contains("import 'app/view/app_test.dart'"));
+          expect(bundle, isNot(contains('login_test.dart')));
         });
 
         test(
           'does not run the optimized bundle when it ends up empty',
           () async {
-            stubPreGen(<String, dynamic>{
-              'package-root': tempDirectory.path,
-              'tests': [
-                {'path': 'app/view/app_test.dart', 'identifier': '_a'},
-              ],
-              'notOptimizedTests': <String>[],
-            });
+            writeTests(tempDirectory, ['app/view/app_test.dart']);
 
             await expectLater(
               runTests(['test']),

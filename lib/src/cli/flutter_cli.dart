@@ -164,7 +164,6 @@ class Flutter {
     List<String>? arguments,
     void Function(String)? stdout,
     void Function(String)? stderr,
-    GeneratorBuilder buildGenerator = MasonGenerator.fromBundle,
     List<String>? reportOn,
     int? shardIndex,
     int? totalShards,
@@ -179,7 +178,6 @@ class Flutter {
       optimizer: TestOptimizer(
         enabled: optimizePerformance,
         exclude: excludeOptimization,
-        buildGenerator: buildGenerator,
         shardIndex: shardIndex,
         totalShards: totalShards,
       ),

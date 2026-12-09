@@ -28,7 +28,7 @@ Very Good CLI is a Dart command-line tool by Very Good Ventures for generating s
 
 ```bash
 # Install dependencies
-dart pub get && cd bricks/test_optimizer/hooks && dart pub get && cd ../../../
+dart pub get
 
 # Run unit tests (excludes expensive pull-request-only and e2e tests)
 flutter test -x pull-request-only -x e2e
@@ -82,7 +82,7 @@ Templates use Mason for code generation. Each template has a bundle, a `Template
 - `@visibleForTesting` used for test-only overrides (e.g., `argResultOverrides`)
 - Test tags in `dart_test.yaml`: `pull-request-only` for expensive CI-only tests
 - E2E tests in `e2e/` create real projects and run full workflows
-- Test optimizer brick in `bricks/test_optimizer/` generates optimized test entry points
+- The test optimizer in `lib/src/test_optimizer/` generates optimized test entry points
 
 ## Code Conventions
 

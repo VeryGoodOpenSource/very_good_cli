@@ -19,7 +19,7 @@ Templates have their own repositories, if you want to contribute to them please 
 
 If there are additional templates you'd like to see, open an issue and tell us!
 
-💡 **Note**: Very Good CLI's completion functionality is powered by [CLI Completion](https://github.com/VeryGoodOpenSource/cli_completion) and its test command optimization is powered by [test optimizer](bricks/test_optimizer/README.md). If you want to contribute to either of those, please refer to their respective CONTRIBUTING files.
+💡 **Note**: Very Good CLI's completion functionality is powered by [CLI Completion](https://github.com/VeryGoodOpenSource/cli_completion). If you want to contribute to it, please refer to its CONTRIBUTING file.
 
 ## Opening an issue
 
@@ -42,7 +42,7 @@ To develop for Very Good CLI you will need to become familiar with Very Good Ven
 very_good packages get -r
 
 # Or get project dependencies manually
-dart pub get && cd bricks/test_optimizer/hooks && dart pub get && cd ../../../
+dart pub get
 ```
 
 3. Run all Very Good CLI tests:
@@ -82,7 +82,7 @@ Where `<branch-name>` is an appropriate name describing your change.
 very_good packages get -r
 
 # Or get project dependencies manually
-dart pub get && cd bricks/test_optimizer/hooks && dart pub get && cd ../../../
+dart pub get
 ```
 
 3. Ensure you have a meaningful [semantic][conventional_commits_link] commit message.

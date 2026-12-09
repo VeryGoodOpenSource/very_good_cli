@@ -11,6 +11,7 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
+  analyzer: ^14.0.0
   args: ^2.6.0
   checked_yaml: ^2.0.3
   cli_completion: ^0.6.0

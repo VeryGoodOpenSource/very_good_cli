@@ -8,13 +8,11 @@
 library;
 
 import 'package:glob/glob.dart';
-import 'package:mason/mason.dart';
+import 'package:mason_logger/mason_logger.dart';
 import 'package:path/path.dart' as p;
 import 'package:universal_io/io.dart';
-import 'package:very_good_cli/src/cli/templates/templates.dart';
-
-/// A method which returns a [Future<MasonGenerator>] given a [MasonBundle].
-typedef GeneratorBuilder = Future<MasonGenerator> Function(MasonBundle);
+import 'package:very_good_cli/src/test_optimizer/test_optimizer_file.dart';
+import 'package:very_good_cli/src/test_optimizer/test_plan.dart';
 
 /// The name of the file the optimizer generates, inside a package's `test`
 /// directory.
@@ -60,11 +58,10 @@ extension on String {
 /// {@endtemplate}
 class const TestOptimizer._(
   final bool _enabled,
-  final List<Glob> _exclusions,
-  final GeneratorBuilder _buildGenerator, {
+  final List<Glob> _exclusions, {
 
   /// The 1-based shard to keep out of [totalShards], or `null` to keep every
-  /// test. The brick's pre-gen hook deals the sorted test files out
+  /// test. The sorted test files are dealt out
   /// round-robin, so every shard holds a disjoint slice of the suite.
   final int? shardIndex,
 
@@ -76,25 +73,21 @@ class const TestOptimizer._(
   new({
     required bool enabled,
     List<String>? exclude,
-    GeneratorBuilder buildGenerator = MasonGenerator.fromBundle,
     int? shardIndex,
     int? totalShards,
   }) : this._(
          enabled,
          (exclude ?? const <String>[]).map((str) => str.toGlob).toList(),
-         buildGenerator,
          shardIndex: shardIndex,
          totalShards: totalShards,
        );
 
   /// An optimizer that generates nothing and always yields
   /// [TestOptimization.none].
-  const new disabled()
-    : this._(false, const <Glob>[], MasonGenerator.fromBundle);
+  const new disabled() : this._(false, const <Glob>[]);
 
   /// Generates the entrypoint for the package rooted at [packageRoot], which
-  /// must be absolute: the brick's pre-gen hook resolves the package's `test`
-  /// directory and `pubspec.yaml` from it.
+  /// must be absolute.
   ///
   /// Returns [TestOptimization.none] when this optimizer is disabled, in which
   /// case nothing is written and [logger] is untouched.
@@ -105,70 +98,31 @@ class const TestOptimizer._(
     if (!_enabled) return TestOptimization.none;
 
     final progress = logger.progress('Optimizing tests');
-    var vars = <String, dynamic>{
-      'package-root': packageRoot,
-      'shard-index': ?shardIndex,
-      'total-shards': ?totalShards,
-    };
+    final TestPlan plan;
     try {
-      final generator = await _buildGenerator(testOptimizerBundle);
-      await generator.hooks.preGen(
-        vars: vars,
-        onVarsChanged: (updated) => vars = updated,
-        workingDirectory: packageRoot,
+      plan = await planTests(
+        packageRoot: packageRoot,
+        logger: logger,
+        shardIndex: shardIndex,
+        totalShards: totalShards,
+        // Globs are recursive and match the path relative to the package.
+        isExcluded: (path) =>
+            _exclusions.any((glob) => glob.matches('test/$path')),
       );
-      vars = _exclude(vars);
-      await generator.generate(
-        DirectoryGeneratorTarget(Directory(packageRoot)),
-        vars: vars,
-        fileConflictResolution: FileConflictResolution.overwrite,
-      );
+      await File(p.join(packageRoot, 'test', testOptimizerFileName))
+          .writeAsString(
+            renderTestOptimizer(isFlutter: plan.isFlutter, tests: plan.tests),
+          );
     } finally {
       progress.complete();
     }
 
-    final tests = vars['tests'] as List<dynamic>?;
-    final hasOptimizedTests = tests?.isNotEmpty ?? true;
-
     return TestOptimization._(
-      hasOptimizedTests,
+      plan.tests.isNotEmpty,
       packageRoot: packageRoot,
       shardIndex: shardIndex,
-      serialTests: [
-        ...?(vars['notOptimizedTests'] as List<dynamic>?)?.map(
-          (test) => test.toString(),
-        ),
-      ],
+      serialTests: plan.notOptimizedTests,
     );
-  }
-
-  /// Moves every test matching [_exclusions] out of `vars['tests']` and into
-  /// `vars['notOptimizedTests']`, so it runs as its own suite.
-  ///
-  /// [vars] comes from `bricks/test_optimizer/hooks/lib/pre_gen.dart`, which
-  /// keeps the two lists disjoint. Globs are recursive and match each test's
-  /// package relative POSIX path.
-  Map<String, dynamic> _exclude(Map<String, dynamic> vars) {
-    final tests = vars['tests'] as List<dynamic>?;
-    if (_exclusions.isEmpty || tests == null) return vars;
-
-    final notOptimizedTests = [...?vars['notOptimizedTests'] as List<dynamic>?];
-    final optimizedTests = <dynamic>[];
-
-    for (final test in tests) {
-      final path = (test as Map<dynamic, dynamic>)['path'] as String;
-      if (_exclusions.any((glob) => glob.matches('test/$path'))) {
-        notOptimizedTests.add(path);
-      } else {
-        optimizedTests.add(test);
-      }
-    }
-
-    return {
-      ...vars,
-      'tests': optimizedTests,
-      'notOptimizedTests': notOptimizedTests,
-    };
   }
 }
 
