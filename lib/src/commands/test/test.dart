@@ -282,6 +282,7 @@ typedef FlutterTestCommand = Future<List<int>> Function({
   String cwd,
   bool recursive,
   bool workspace,
+  Set<String> ignore,
   bool collectCoverage,
   bool optimizePerformance,
   List<String>? excludeOptimization,
@@ -325,6 +326,10 @@ class TestCommand({
         'workspace',
         help: 'Run tests for every package of the Pub workspace.',
         negatable: false,
+      )
+      ..addMultiOption(
+        'ignore',
+        help: 'Exclude packages from testing, with --workspace or --recursive.',
       )
       ..addFlag(
         'optimization',
@@ -563,6 +568,7 @@ class TestCommand({
         excludeOptimization: options.excludeOptimization,
         recursive: recursive,
         workspace: workspace,
+        ignore: (_argResults['ignore'] as List<String>).toSet(),
         logger: _logger,
         stdout: _logger.write,
         stderr: _logger.err,

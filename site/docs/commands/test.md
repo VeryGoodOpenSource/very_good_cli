@@ -16,6 +16,7 @@ very_good test [arguments]
     --coverage                        Whether to collect coverage information.
 -r, --recursive                       Run tests recursively for all nested packages.
     --workspace                       Run tests for every package of the Pub workspace.
+    --ignore                          Exclude packages from testing, with --workspace or --recursive.
     --[no-]optimization               Whether to apply optimizations for test performance.
                                       Automatically disabled when --platform is specified.
                                       Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.
@@ -75,6 +76,13 @@ very_good test --workspace
 ```
 
 `--workspace` cannot be combined with `--recursive`, and cannot target specific test files.
+
+To leave packages out of a `--workspace` or `--recursive` run, pass `--ignore` with a directory name or a glob of the package path. It can be passed multiple times.
+
+```sh
+# Test every package of the workspace except the example apps
+very_good test --workspace --ignore example
+```
 
 ### Machine-readable test reports
 
