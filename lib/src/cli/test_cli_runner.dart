@@ -20,11 +20,22 @@ enum TestRunType(
   /// Run tests using `dart test`.
   dart('Dart');
 
-  /// The command of `package:very_good_test_runner` that runs the tests.
-  VeryGoodTestRunner get runner => switch (this) {
-    TestRunType.flutter => flutterTest,
-    TestRunType.dart => dartTest,
-  };
+  /// The command of `package:very_good_test_runner` that runs the tests,
+  /// on a [TestProcess].
+  VeryGoodTestRunner get runner {
+    final test = switch (this) {
+      TestRunType.flutter => flutterTest,
+      TestRunType.dart => dartTest,
+    };
+    return ({arguments, workingDirectory, environment, runInShell = false}) =>
+        test(
+          arguments: arguments,
+          workingDirectory: workingDirectory,
+          environment: environment,
+          runInShell: runInShell,
+          startProcess: _startTestProcess,
+        );
+  }
 
   /// The [CoverageReport] of a run of the tests of the package at
   /// [packageRoot].
@@ -41,6 +52,75 @@ enum TestRunType(
       options: options,
     ),
   };
+}
+
+/// Starts the process of a test run the way [Process.start] does, and
+/// returns it as a [TestProcess].
+Future<Process> _startTestProcess(
+  String executable,
+  List<String> arguments, {
+  String? workingDirectory,
+  Map<String, String>? environment,
+  bool includeParentEnvironment = true,
+  bool runInShell = false,
+  ProcessStartMode mode = ProcessStartMode.normal,
+}) async {
+  final startProcess = ProcessOverrides.current?.startProcess ?? Process.start;
+  final process = await startProcess(
+    executable,
+    arguments,
+    workingDirectory: workingDirectory,
+    environment: environment,
+    includeParentEnvironment: includeParentEnvironment,
+    runInShell: runInShell,
+    mode: mode,
+  );
+  return TestProcess(process);
+}
+
+/// A [Process] whose [stdout] and [stderr] do not end before its [exitCode]
+/// is known.
+///
+/// `package:very_good_test_runner` waits for the process to exit, and then for
+/// both of its outputs to end, before it reports the [ExitTestEvent] a run
+/// completes on. It waits with [StreamSubscription.asFuture], which never
+/// completes on an output that has already ended. `flutter test` and
+/// `dart test` close their outputs before they exit, so a short run would
+/// often never complete. Holding the end of each output back until the exit
+/// code is known lets the runner start waiting before the output ends.
+@visibleForTesting
+class TestProcess(final Process _process) implements Process {
+  /// Wraps the started test process [_process].
+  this;
+
+  @override
+  late final Stream<List<int>> stdout = _endAfterExit(_process.stdout);
+
+  @override
+  late final Stream<List<int>> stderr = _endAfterExit(_process.stderr);
+
+  @override
+  Future<int> get exitCode => _process.exitCode;
+
+  @override
+  int get pid => _process.pid;
+
+  @override
+  IOSink get stdin => _process.stdin;
+
+  @override
+  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) =>
+      _process.kill(signal);
+
+  /// [output], ending once [exitCode] is known and whoever was waiting for it
+  /// has run.
+  Stream<List<int>> _endAfterExit(Stream<List<int>> output) async* {
+    yield* output;
+    await exitCode;
+    // Let the continuations of other `await exitCode`, like the one that starts
+    // waiting for the end of this stream, run before it ends.
+    await Future<void>.delayed(Duration.zero);
+  }
 }
 
 /// A class to run test command from a CLI command, like `flutter` or `dart`.

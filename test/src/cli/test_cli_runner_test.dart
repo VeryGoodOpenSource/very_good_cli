@@ -25,11 +25,130 @@ class _MockLogger extends Mock implements Logger;
 
 class _FakeGeneratorTarget extends Fake implements GeneratorTarget;
 
+class _MockIOSink extends Mock implements IOSink;
+
+/// A started test process whose outputs and exit code the test controls.
+class _FakeProcess extends Fake implements Process {
+  final stdoutController = StreamController<List<int>>();
+  final stderrController = StreamController<List<int>>();
+  final exitCodeCompleter = Completer<int>();
+  final killSignals = <ProcessSignal>[];
+
+  @override
+  Stream<List<int>> get stdout => stdoutController.stream;
+
+  @override
+  Stream<List<int>> get stderr => stderrController.stream;
+
+  @override
+  Future<int> get exitCode => exitCodeCompleter.future;
+
+  @override
+  int get pid => 42;
+
+  @override
+  final IOSink stdin = _MockIOSink();
+
+  @override
+  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) {
+    killSignals.add(signal);
+    return true;
+  }
+}
+
+/// The arguments [TestRunType.runner] starts its process with.
+typedef _StartedProcess = ({
+  String executable,
+  List<String> arguments,
+  String? workingDirectory,
+  bool runInShell,
+});
+
 void main() {
   group(TestRunType, () {
-    test('runs the tests with the command of its runner', () {
-      expect(TestRunType.flutter.runner, equals(flutterTest));
-      expect(TestRunType.dart.runner, equals(dartTest));
+    group('runner', () {
+      final runners = [
+        (type: TestRunType.flutter, executable: 'flutter'),
+        (type: TestRunType.dart, executable: 'dart'),
+      ];
+
+      for (final (:type, :executable) in runners) {
+        test(
+          'runs `$executable test` on a $TestProcess and reports its exit, '
+          'even when its output ended before its exit code was known',
+          () async {
+            final process = _FakeProcess();
+            final started = Completer<_StartedProcess>();
+
+            final events = ProcessOverrides.runZoned(
+              () => type
+                  .runner(
+                    arguments: ['--coverage'],
+                    workingDirectory: 'my_app',
+                    runInShell: true,
+                  )
+                  .toList(),
+              startProcess:
+                  (
+                    executable,
+                    arguments, {
+                    workingDirectory,
+                    environment,
+                    includeParentEnvironment = true,
+                    runInShell = false,
+                    mode = ProcessStartMode.normal,
+                  }) async {
+                    started.complete((
+                      executable: executable,
+                      arguments: arguments,
+                      workingDirectory: workingDirectory,
+                      runInShell: runInShell,
+                    ));
+                    return process;
+                  },
+            );
+
+            final startedProcess = await started.future;
+            expect(startedProcess.executable, equals(executable));
+            expect(
+              startedProcess.arguments,
+              equals(['test', '--coverage', '--reporter=json']),
+            );
+            expect(startedProcess.workingDirectory, equals('my_app'));
+            expect(startedProcess.runInShell, isTrue);
+
+            final doneEvent = {'success': true, 'type': 'done', 'time': 1};
+            process.stdoutController.add(
+              utf8.encode('${json.encode(doneEvent)}\n'),
+            );
+            await process.stdoutController.close();
+            await process.stderrController.close();
+            // Lets the outputs end before the exit code is known, as the ones
+            // of `flutter test` and `dart test` do.
+            await Future<void>.delayed(Duration.zero);
+            process.exitCodeCompleter.complete(0);
+
+            await expectLater(
+              events.timeout(const Duration(seconds: 5)),
+              completion(
+                equals([
+                  isA<DoneTestEvent>().having(
+                    (event) => event.success,
+                    'success',
+                    isTrue,
+                  ),
+                  isA<ExitTestEvent>().having(
+                    (event) => event.exitCode,
+                    'exitCode',
+                    0,
+                  ),
+                ]),
+              ),
+            );
+            expect(process.killSignals, equals([ProcessSignal.sigterm]));
+          },
+        );
+      }
     });
 
     test('keeps the coverage the way its runner writes it', () {
@@ -42,6 +161,113 @@ void main() {
       expect(
         TestRunType.dart.coverageReportOf('.', options: options),
         isA<DartCoverageReport>(),
+      );
+    });
+  });
+
+  group(TestProcess, () {
+    late _FakeProcess process;
+    late TestProcess testProcess;
+
+    setUp(() {
+      process = _FakeProcess();
+      testProcess = TestProcess(process);
+    });
+
+    test('forwards the data and errors of the outputs', () async {
+      final stdoutEvents = <Object>[];
+      final stderrEvents = <Object>[];
+      final stdoutDone = Completer<void>();
+      final stderrDone = Completer<void>();
+      testProcess.stdout.listen(
+        stdoutEvents.add,
+        onError: stdoutEvents.add,
+        onDone: stdoutDone.complete,
+      );
+      testProcess.stderr.listen(
+        stderrEvents.add,
+        onError: stderrEvents.add,
+        onDone: stderrDone.complete,
+      );
+
+      process.stdoutController
+        ..add([1, 2])
+        ..addError('stdout failed');
+      process.stderrController
+        ..add([3])
+        ..addError('stderr failed');
+      await process.stdoutController.close();
+      await process.stderrController.close();
+      process.exitCodeCompleter.complete(1);
+
+      await Future.wait([stdoutDone.future, stderrDone.future]);
+      expect(
+        stdoutEvents,
+        equals([
+          [1, 2],
+          'stdout failed',
+        ]),
+      );
+      expect(
+        stderrEvents,
+        equals([
+          [3],
+          'stderr failed',
+        ]),
+      );
+    });
+
+    test('ends the outputs only once the exit code is known', () async {
+      final stdoutDone = Completer<void>();
+      final stderrDone = Completer<void>();
+      testProcess.stdout.listen(null, onDone: stdoutDone.complete);
+      testProcess.stderr.listen(null, onDone: stderrDone.complete);
+
+      await process.stdoutController.close();
+      await process.stderrController.close();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(stdoutDone.isCompleted, isFalse);
+      expect(stderrDone.isCompleted, isFalse);
+
+      process.exitCodeCompleter.complete(0);
+      // Starts waiting for the end of the outputs once the exit code is
+      // known, the way the test runner does.
+      await testProcess.exitCode;
+      expect(stdoutDone.isCompleted, isFalse);
+      expect(stderrDone.isCompleted, isFalse);
+
+      await expectLater(
+        Future.wait([stdoutDone.future, stderrDone.future]),
+        completes,
+      );
+    });
+
+    test('ends the outputs that end after the exit code is known', () async {
+      final stdoutDone = Completer<void>();
+      final stderrDone = Completer<void>();
+      testProcess.stdout.listen(null, onDone: stdoutDone.complete);
+      testProcess.stderr.listen(null, onDone: stderrDone.complete);
+
+      process.exitCodeCompleter.complete(0);
+      await process.stdoutController.close();
+      await process.stderrController.close();
+
+      await expectLater(
+        Future.wait([stdoutDone.future, stderrDone.future]),
+        completes,
+      );
+    });
+
+    test('is the process it wraps', () {
+      expect(testProcess.exitCode, same(process.exitCode));
+      expect(testProcess.pid, equals(42));
+      expect(testProcess.stdin, same(process.stdin));
+
+      expect(testProcess.kill(ProcessSignal.sigkill), isTrue);
+      expect(testProcess.kill(), isTrue);
+      expect(
+        process.killSignals,
+        equals([ProcessSignal.sigkill, ProcessSignal.sigterm]),
       );
     });
   });
@@ -1003,6 +1229,141 @@ void main() {
         final failingTest = recorder.results.failingTests.single;
         expect(failingTest.name, equals('a fails twice'));
         expect(failingTest.error, equals('first error'));
+      });
+
+      test('reports a test whose start event was never received', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+        final recorder = TestRunRecorder();
+
+        await expectLater(
+          TestRunRecorder.runZoned(
+            () => TestCLIRunner.test(
+              testType: TestRunType.flutter,
+              cwd: tempDirectory.path,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+              overrideTestRunner: testRunner(
+                Stream.fromIterable([
+                  const TestDoneEvent(
+                    testID: 7,
+                    result: TestResult.success,
+                    skipped: false,
+                    hidden: false,
+                    time: 0,
+                  ),
+                  const ErrorTestEvent(
+                    testID: 8,
+                    error: 'oops',
+                    stackTrace: '',
+                    isFailure: true,
+                    time: 0,
+                  ),
+                  const TestDoneEvent(
+                    testID: 8,
+                    result: TestResult.failure,
+                    skipped: false,
+                    hidden: false,
+                    time: 0,
+                  ),
+                  const DoneTestEvent(success: false, time: 0),
+                  const ExitTestEvent(exitCode: 1, time: 0),
+                ]),
+              ),
+              logger: logger,
+            ),
+            recorder: recorder,
+          ),
+          completion(equals([ExitCode.unavailable.code])),
+          reason:
+              'The run reports the results it received instead of '
+              'crashing on the missing test.',
+        );
+
+        final testDirectory = p.join(tempDirectory.path, 'test');
+        expect(
+          stdoutLogs,
+          containsAllInOrder([
+            '\x1B[2K\r00:00 +1: Unknown test (id: 7)',
+            '\x1B[2K\r00:00 +1 -1: Unknown test (id: 8)',
+            '\x1B[2K\r00:00 +1 -1: Some tests failed.\n',
+          ]),
+        );
+        expect(
+          stderrLogs,
+          equals([
+            '\x1B[2K\roops',
+            '\x1B[2K\rUnknown test (id: 8) $testDirectory (FAILED)',
+            '\x1B[2K\rFailing Tests:\n'
+                '\x1B[2K\r - test \n'
+                '\x1B[2K\r \t- [FAILED] Unknown test (id: 8)\n',
+          ]),
+        );
+        expect(recorder.results.passed, equals(1));
+        expect(
+          recorder.results.failingTests,
+          equals([
+            (
+              file: p.relative(testDirectory),
+              name: 'Unknown test (id: 8)',
+              error: 'oops',
+            ),
+          ]),
+        );
+      });
+
+      test('reports a test whose suite event was never received', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+        await expectLater(
+          TestCLIRunner.test(
+            testType: TestRunType.flutter,
+            cwd: tempDirectory.path,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+            overrideTestRunner: testRunner(
+              Stream.fromIterable([
+                TestStartEvent(
+                  test: Test(
+                    id: 1,
+                    name: 'a passes without a suite',
+                    suiteID: 99,
+                    groupIDs: const [],
+                    metadata: TestMetadata(skip: false),
+                  ),
+                  time: 0,
+                ),
+                const TestDoneEvent(
+                  testID: 1,
+                  result: TestResult.success,
+                  skipped: false,
+                  hidden: false,
+                  time: 0,
+                ),
+                const DoneTestEvent(success: true, time: 0),
+                const ExitTestEvent(exitCode: 0, time: 0),
+              ]),
+            ),
+            logger: logger,
+          ),
+          completion(equals([ExitCode.success.code])),
+        );
+
+        expect(
+          stdoutLogs,
+          containsAllInOrder([
+            '\x1B[2K\r00:00 +1: a passes without a suite',
+            '\x1B[2K\r00:00 +1: All tests passed!\n',
+          ]),
+        );
+        expect(stderrLogs, isEmpty);
       });
 
       test('records a test file that failed to load', () async {
