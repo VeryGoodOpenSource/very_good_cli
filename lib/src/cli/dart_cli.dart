@@ -155,6 +155,7 @@ class Dart {
     List<String>? reportOn,
     int? shardIndex,
     int? totalShards,
+    TestReporter reporter = TestReporter.compact,
   }) {
     return TestCLIRunner.test(
       logger: logger,
@@ -182,6 +183,7 @@ class Dart {
       stdout: stdout,
       stderr: stderr,
       reportOn: reportOn,
+      reporter: reporter,
     );
   }
 }
