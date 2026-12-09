@@ -2,6 +2,7 @@ name: spdx_license_bot
 
 on:
   schedule:
+    # Runs Monday through Friday at 08:04 UTC
     - cron: "4 8 * * 1-5"
   workflow_dispatch:
 
