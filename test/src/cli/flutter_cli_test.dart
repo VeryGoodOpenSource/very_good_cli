@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:mason/mason.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart' as p;
+import 'package:process/process.dart' show ProcessManager;
 import 'package:test/test.dart';
 import 'package:universal_io/io.dart';
 import 'package:very_good_cli/src/cli/cli.dart';
@@ -36,6 +37,8 @@ class _TestProcess {
 }
 
 class _MockProcess extends Mock implements _TestProcess;
+
+class _MockProcessManager extends Mock implements ProcessManager;
 
 class _MockLogger extends Mock implements Logger;
 
@@ -76,6 +79,36 @@ void main() {
           workingDirectory: any(named: 'workingDirectory'),
         ),
       ).thenAnswer((_) async => successProcessResult);
+    });
+
+    group('.onPath', () {
+      late ProcessManager processManager;
+
+      setUp(() => processManager = _MockProcessManager());
+
+      test('returns true when flutter can be run', () async {
+        when(() => processManager.canRun('flutter')).thenReturn(true);
+
+        await expectLater(
+          Flutter.onPath(logger: logger, processManager: processManager),
+          completion(isTrue),
+        );
+      });
+
+      test('returns false when flutter cannot be run', () async {
+        when(() => processManager.canRun('flutter')).thenReturn(false);
+
+        await expectLater(
+          Flutter.onPath(logger: logger, processManager: processManager),
+          completion(isFalse),
+        );
+      });
+
+      test('looks flutter up on the PATH by default', () async {
+        // Whether flutter is installed depends on the machine, but the
+        // default process manager must answer either way.
+        await expectLater(Flutter.onPath(logger: logger), completes);
+      });
     });
 
     group('.installed', () {

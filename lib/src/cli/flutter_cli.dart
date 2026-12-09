@@ -90,6 +90,13 @@ class Flutter {
     }
   }
 
+  /// Determine whether a `flutter` executable can be found on the `PATH`.
+  static Future<bool> onPath({
+    required Logger logger,
+    @visibleForTesting
+    ProcessManager processManager = const LocalProcessManager(),
+  }) async => processManager.canRun('flutter');
+
   /// Install dart dependencies (`flutter pub get`).
   static Future<bool> pubGet({
     required Logger logger,

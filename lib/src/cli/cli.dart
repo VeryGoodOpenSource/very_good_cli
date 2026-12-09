@@ -6,6 +6,7 @@ import 'package:glob/glob.dart';
 import 'package:mason/mason.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
+import 'package:process/process.dart' show LocalProcessManager, ProcessManager;
 import 'package:pubspec_parse/pubspec_parse.dart';
 import 'package:universal_io/io.dart';
 import 'package:very_good_cli/src/coverage/coverage.dart';
