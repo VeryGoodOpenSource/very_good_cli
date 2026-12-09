@@ -250,6 +250,7 @@ typedef DartTestCommandCall = Future<List<int>> Function({
   int? shardIndex,
   int? totalShards,
   int bundleCount,
+  TestReporter reporter,
 });
 
 /// {@template dart_test_command}
@@ -278,6 +279,16 @@ class DartTestCommand({
         'workspace',
         help: 'Run tests for every package of the Pub workspace.',
         negatable: false,
+      )
+      ..addOption(
+        'reporter',
+        defaultsTo: TestReporter.compact.cliName,
+        allowed: [for (final reporter in TestReporter.values) reporter.cliName],
+        allowedHelp: {
+          for (final reporter in TestReporter.values)
+            reporter.cliName: reporter.description,
+        },
+        help: 'How to print the test results.',
       )
       ..addFlag(
         'optimization',
@@ -431,6 +442,7 @@ class DartTestCommand({
     final targetPath = path.normalize(Directory.current.absolute.path);
     final recursive = _argResults['recursive'] as bool;
     final workspace = _argResults['workspace'] as bool;
+    final reporter = TestReporter.parse(_argResults['reporter'] as String?);
 
     final targetError = TestCLIRunner.validateTarget(
       targetPath: targetPath,
@@ -462,7 +474,12 @@ class DartTestCommand({
       return ExitCode.usage.code;
     }
 
-    return await _runTests(options, recursive: recursive, workspace: workspace);
+    return await _runTests(
+      options,
+      recursive: recursive,
+      workspace: workspace,
+      reporter: reporter,
+    );
   }
 
   /// Runs `dart test` with [options] and maps its outcome to an exit code.
@@ -470,6 +487,7 @@ class DartTestCommand({
     DartTestOptions options, {
     required bool recursive,
     required bool workspace,
+    required TestReporter reporter,
   }) {
     return TestCLIRunner.exitCodeOf(
       () => _dartTest(
@@ -493,6 +511,7 @@ class DartTestCommand({
         shardIndex: int.tryParse(options.shardIndex ?? ''),
         totalShards: int.tryParse(options.totalShards ?? ''),
         bundleCount: int.tryParse(options.concurrency) ?? 1,
+        reporter: reporter,
       ),
       logger: _logger,
     );
