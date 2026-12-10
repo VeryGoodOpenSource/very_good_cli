@@ -33,19 +33,12 @@ VeryGoodCommandRunner defaultCommandRunnerBuilder({required Logger logger}) =>
 /// time, and turns each outcome into a [CallToolResult].
 /// {@endtemplate}
 class ToolRunner({
-  /// {@macro command_runner_builder}
   final CommandRunnerBuilder _commandRunnerBuilder =
       defaultCommandRunnerBuilder,
 }) {
   /// {@macro tool_runner}
   this;
 
-  /// Serializes tool runs.
-  ///
-  /// [run] switches the process-global `Directory.current`, so tool
-  /// runs must not overlap — the MCP transport can dispatch tool calls
-  /// concurrently (pipelined requests), and overlapping runs would corrupt each
-  /// other's working directory. The [Lock] keeps at most one run in flight.
   final _lock = Lock();
 
   /// The directory the server was started in, which relative paths in tool
@@ -99,21 +92,12 @@ class ToolRunner({
         requestArguments: requestArguments,
       );
 
-      // Apply [directory] as the real working directory for the duration of
-      // the run, restoring it afterwards. The underlying commands resolve their
-      // target package from the process current directory and spawn
-      // subprocesses with it, so it must be the real cwd (not just an
-      // IOOverrides override, which subprocesses do not honor).
       final previousDirectory = Directory.current;
 
       try {
         if (directory != null) Directory.current = directory;
         return await _runWithOptionalTimeout(run, args, timeout);
       } on Object catch (error, stackTrace) {
-        // Every thrown object is caught, not only an [Exception]: an [Error]
-        // escaping here would reach the MCP transport, which answers with an
-        // unstructured text result (a raw stack trace) instead of the JSON
-        // payload clients rely on to decide what to do next.
         return run.resultForError(error, stackTrace);
       } finally {
         if (directory != null) Directory.current = previousDirectory;
@@ -134,10 +118,6 @@ class ToolRunner({
     }
 
     var timedOut = false;
-    // `ProcessSignalOverrides` only inspects `sigintStream` for non-null to
-    // decide whether to install the override; the stream itself is never
-    // read because the server routes signals through `addSIGINT()`. An empty
-    // stream is enough and leaves nothing to clean up.
     final exitCode = await ProcessSignalOverrides.runZoned(() async {
       final commandFuture = run.capture(
         (logger) => _commandRunnerBuilder(logger: logger).run(args),

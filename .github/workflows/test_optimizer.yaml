@@ -44,7 +44,6 @@ jobs:
 
       - name: Verify bundle is up to date
         run: |
-          # Check for modifications to the bundle file
           if ! git diff --exit-code --quiet lib/src/cli/templates/test_optimizer_bundle.dart; then
             echo "::error::test_optimizer_bundle.dart has uncommitted changes after regeneration"
             echo "::error::The bundle is out of sync with the brick source in bricks/test_optimizer/"
@@ -55,7 +54,6 @@ jobs:
             exit 1
           fi
 
-          # Check for untracked or deleted bundle files
           if git status --porcelain lib/src/cli/templates/ | grep -q '^[?!].*test_optimizer_bundle.dart'; then
             echo "::error::test_optimizer_bundle.dart has untracked or deleted changes"
             echo "::error::The bundle file may be missing or newly created"

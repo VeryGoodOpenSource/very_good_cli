@@ -54,4 +54,22 @@ tag needs a directive such as `library;` beneath it, the only place
 library;
 ```
 
+## Sharding
+
+With `shard-index` and `total-shards`, the hook keeps only the tests of one
+shard. Tests are sorted by path first: `Directory.listSync` order depends on the
+file system, and two runners that listed files in different orders would skip
+or repeat tests. The sorted tests are dealt out round-robin, and tests kept out
+of the bundle are dealt in the same round as the bundled ones, so every shard
+holds within one file of the others.
+
+The CLI validates both values, but `mason make` prompts for them directly, so
+the hook rejects values that would never finish or index out of range.
+
+## Developing the hooks
+
+Mason runs the hooks with the user's Dart SDK, so every dependency of
+`hooks/pubspec.yaml`, dev dependencies included, has to support every Dart
+version its SDK constraint allows.
+
 [1]: https://github.com/felangel/mason

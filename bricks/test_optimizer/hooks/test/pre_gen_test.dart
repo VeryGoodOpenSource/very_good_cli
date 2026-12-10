@@ -441,8 +441,6 @@ void main() {}
       });
     });
     group('Sharding', () {
-      /// Creates a package with [count] optimizable test files, plus any
-      /// [notOptimized] files carrying the skip optimization tag.
       Directory createPackage(int count, {int notOptimized = 0}) {
         File(path.join(tempDirectory.path, 'pubspec.yaml')).createSync();
         final testDir = Directory(path.join(tempDirectory.path, 'test'))

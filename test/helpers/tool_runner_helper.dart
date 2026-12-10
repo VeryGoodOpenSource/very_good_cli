@@ -2,11 +2,8 @@ import 'package:dart_mcp/server.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:very_good_cli/src/mcp/runner/tool_runner.dart';
 
-/// A [ToolRunner] that records the command a tool asks it to run, instead of
-/// running it.
 class MockToolRunner extends Mock implements ToolRunner;
 
-/// What a tool asked a [MockToolRunner] to run.
 typedef RecordedRun = ({
   List<String> args,
   String toolName,
@@ -15,12 +12,10 @@ typedef RecordedRun = ({
   Duration? timeout,
 });
 
-/// The result a [MockToolRunner] answers with once stubbed by [stubRun].
 final CallToolResult stubbedRunResult = CallToolResult(
   content: [TextContent(text: 'ran')],
 );
 
-/// Stubs every run of [runner] to answer with [stubbedRunResult].
 void stubRun(MockToolRunner runner) {
   when(
     () => runner.run(
@@ -33,7 +28,6 @@ void stubRun(MockToolRunner runner) {
   ).thenAnswer((_) async => stubbedRunResult);
 }
 
-/// Verifies that [runner] ran exactly one command, and returns it.
 RecordedRun verifyRun(MockToolRunner runner) {
   final captured = verify(
     () => runner.run(
@@ -53,7 +47,6 @@ RecordedRun verifyRun(MockToolRunner runner) {
   );
 }
 
-/// Verifies that [runner] ran no command.
 void verifyNoRun(MockToolRunner runner) {
   verifyNever(
     () => runner.run(

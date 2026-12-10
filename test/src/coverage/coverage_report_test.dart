@@ -448,8 +448,6 @@ void main() {
         expect(
           lcovFile.readAsStringSync(),
           equals(
-            // The coverage package writes the paths with the separator of the
-            // platform.
             'SF:${p.join('lib', 'a.dart')}\n'
             'DA:1,1\n'
             'DA:2,0\n'
