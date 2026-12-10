@@ -26,6 +26,19 @@ enum TestRunType(
     TestRunType.dart => dartTest,
   };
 
+  /// The directory the runner keeps the compiled tests of the package at
+  /// [packageRoot] in.
+  String testCacheOf(String packageRoot) => switch (this) {
+    TestRunType.flutter => p.join(packageRoot, 'build', 'test_cache', 'build'),
+    TestRunType.dart => p.join(packageRoot, '.dart_tool', 'test'),
+  };
+
+  /// Whether the file named [name] holds tests compiled by the runner.
+  bool isTestCache(String name) => switch (this) {
+    TestRunType.flutter => name.endsWith('.cache.dill.track.dill'),
+    TestRunType.dart => name.startsWith('incremental_kernel'),
+  };
+
   /// The [CoverageReport] of a run of the tests of the package at
   /// [packageRoot].
   CoverageReport coverageReportOf(
@@ -228,9 +241,14 @@ This command should be run from the root of your ${testType.projectKind} project
     );
 
     if (workspace) {
+      final packages = await Dart.workspacePackages(logger: logger, cwd: cwd);
+      // The workspace root contains every other package.
+      final root = minBy(packages, (package) => p.split(package).length);
+      final testCache = TestCacheStore.ofWorkspace(root ?? cwd);
       return await _runSequentially(
-        await Dart.workspacePackages(logger: logger, cwd: cwd),
-        cmd: testPackage,
+        packages,
+        cmd: (package) =>
+            testCache.run(package, testType, () => testPackage(package)),
       );
     }
 

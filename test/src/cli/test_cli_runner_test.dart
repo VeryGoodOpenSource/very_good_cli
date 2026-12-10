@@ -439,6 +439,66 @@ void main() {
           startedPackages = [];
         });
 
+        test('shares compiled tests through the workspace root', () async {
+          final workspaceRoot = createPackage('app');
+          final member = createPackage(p.join('app', 'packages', 'member'));
+
+          Stream<TestEvent> compilingRunner({
+            List<String>? arguments,
+            String? workingDirectory,
+            Map<String, String>? environment,
+            bool runInShell = false,
+          }) {
+            File(
+              p.join(
+                workingDirectory!,
+                '.dart_tool',
+                'test',
+                'incremental_kernel.a',
+              ),
+            ).createSync(recursive: true);
+            return runner(workingDirectory: workingDirectory);
+          }
+
+          await ProcessOverrides.runZoned(
+            () => TestCLIRunner.test(
+              cwd: member.path,
+              workspace: true,
+              logger: logger,
+              testType: TestRunType.dart,
+              overrideTestRunner: compilingRunner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            ),
+            runProcess:
+                (
+                  executable,
+                  arguments, {
+                  workingDirectory,
+                  runInShell = false,
+                }) async => ProcessResult(
+                  42,
+                  ExitCode.success.code,
+                  jsonEncode({
+                    'packages': [
+                      {'name': 'member', 'path': member.path},
+                      {'name': 'app', 'path': workspaceRoot.path},
+                    ],
+                  }),
+                  '',
+                ),
+          );
+
+          final store = p.join('.dart_tool', 'very_good_cli', 'test_cache');
+          expect(
+            File(
+              p.join(workspaceRoot.path, store, 'dart', 'incremental_kernel.a'),
+            ).existsSync(),
+            isTrue,
+          );
+          expect(Directory(p.join(member.path, store)).existsSync(), isFalse);
+        });
+
         test('runs the tests of the workspace packages only', () async {
           final workspaceRoot = createPackage('app');
           final member = createPackage(p.join('app', 'packages', 'member'));
