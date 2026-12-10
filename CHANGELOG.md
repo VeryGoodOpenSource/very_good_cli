@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.8.1](https://github.com/VeryGoodOpenSource/very_good_cli/compare/v1.8.0...v1.8.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **test:** update very_good_test_runner to 0.6.0 ([#1868](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1868)) ([8a09c5c](https://github.com/VeryGoodOpenSource/very_good_cli/commit/8a09c5cf151618e6ef043a413cd5a7a250ca8ec3))
+
+
+### Refactors
+
+* delete the comments of the repository ([#1857](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1857)) ([4c8c1fc](https://github.com/VeryGoodOpenSource/very_good_cli/commit/4c8c1fc4eee21b26998a1b779ece78804437d901))
+
+
+### Miscellaneous Chores
+
+* **site:** 1.4.0 ([#1833](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1833)) ([2f0241a](https://github.com/VeryGoodOpenSource/very_good_cli/commit/2f0241ac0f5845dd68f2675f46cecce9f2d06576))
+
 ## [1.8.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/v1.7.0...v1.8.0) (2026-12-07)
 
 
