@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/VeryGoodOpenSource/very_good_cli/compare/site-v1.4.0...site-v1.4.1) (2026-12-10)
+
+
+### Refactors
+
+* delete the comments of the repository ([#1857](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1857)) ([4c8c1fc](https://github.com/VeryGoodOpenSource/very_good_cli/commit/4c8c1fc4eee21b26998a1b779ece78804437d901))
+
 ## [1.4.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/site-v1.3.0...site-v1.4.0) (2026-12-07)
 
 
