@@ -29,6 +29,7 @@ const expectedTestUsage = [
       '    --coverage                                               Whether to collect coverage information.\n'
       '-r, --recursive                                              Run tests recursively for all nested packages.\n'
       '    --workspace                                              Run tests for every package of the Pub workspace.\n'
+      '    --ignore                                                 Exclude packages from testing, with --workspace or --recursive.\n'
       '    --[no-]optimization                                      Whether to apply optimizations for test performance.\n'
       '                                                             Automatically disabled when --platform is specified.\n'
       '                                                             Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.\n'
@@ -66,6 +67,7 @@ abstract class FlutterTestCommand {
     String cwd = '.',
     bool recursive = false,
     bool workspace = false,
+    Set<String> ignore = const {},
     bool collectCoverage = false,
     bool optimizePerformance = false,
     List<String>? excludeOptimization,
@@ -104,6 +106,7 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(CoverageCollectionMode.imports);
+      registerFallbackValue(<String>{});
     });
 
     setUp(() {
@@ -121,6 +124,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -142,6 +146,7 @@ void main() {
       when<dynamic>(() => argResults['concurrency']).thenReturn(concurrency);
       when<dynamic>(() => argResults['recursive']).thenReturn(false);
       when<dynamic>(() => argResults['workspace']).thenReturn(false);
+      when<dynamic>(() => argResults['ignore']).thenReturn(<String>[]);
       when<dynamic>(() => argResults['coverage']).thenReturn(false);
       when<dynamic>(() => argResults['show-uncovered']).thenReturn(false);
       when<dynamic>(() => argResults['update-goldens']).thenReturn(false);
@@ -242,6 +247,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           minCoverage: any(named: 'minCoverage'),
@@ -266,6 +272,7 @@ void main() {
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
+            ignore: any(named: 'ignore'),
             collectCoverage: any(named: 'collectCoverage'),
             optimizePerformance: any(named: 'optimizePerformance'),
             minCoverage: any(named: 'minCoverage'),
@@ -290,6 +297,7 @@ void main() {
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
+            ignore: any(named: 'ignore'),
             collectCoverage: any(named: 'collectCoverage'),
             optimizePerformance: any(named: 'optimizePerformance'),
             minCoverage: any(named: 'minCoverage'),
@@ -324,6 +332,7 @@ void main() {
               cwd: any(named: 'cwd'),
               recursive: any(named: 'recursive'),
               workspace: any(named: 'workspace'),
+              ignore: any(named: 'ignore'),
               collectCoverage: any(named: 'collectCoverage'),
               optimizePerformance: any(named: 'optimizePerformance'),
               minCoverage: any(named: 'minCoverage'),
@@ -352,6 +361,25 @@ void main() {
         verify(
           () => flutterTest(
             workspace: true,
+            optimizePerformance: true,
+            arguments: defaultArguments,
+            logger: logger,
+            stdout: logger.write,
+            stderr: logger.err,
+          ),
+        ).called(1);
+      });
+
+      test('passes --ignore', () async {
+        when<dynamic>(() => argResults['workspace']).thenReturn(true);
+        when<dynamic>(() => argResults['ignore'])
+            .thenReturn(['first', 'packages/second']);
+        final result = await testCommand.run();
+        expect(result, equals(ExitCode.success.code));
+        verify(
+          () => flutterTest(
+            workspace: true,
+            ignore: {'first', 'packages/second'},
             optimizePerformance: true,
             arguments: defaultArguments,
             logger: logger,
@@ -854,6 +882,7 @@ void main() {
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
+            ignore: any(named: 'ignore'),
             collectCoverage: any(named: 'collectCoverage'),
             optimizePerformance: any(named: 'optimizePerformance'),
             minCoverage: any(named: 'minCoverage'),
@@ -900,6 +929,7 @@ void main() {
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
+            ignore: any(named: 'ignore'),
             collectCoverage: any(named: 'collectCoverage'),
             optimizePerformance: any(named: 'optimizePerformance'),
             minCoverage: any(named: 'minCoverage'),
@@ -935,6 +965,7 @@ void main() {
               cwd: any(named: 'cwd'),
               recursive: any(named: 'recursive'),
               workspace: any(named: 'workspace'),
+              ignore: any(named: 'ignore'),
               collectCoverage: any(named: 'collectCoverage'),
               optimizePerformance: any(named: 'optimizePerformance'),
               minCoverage: any(named: 'minCoverage'),

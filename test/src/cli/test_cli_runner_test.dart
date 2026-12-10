@@ -495,6 +495,57 @@ void main() {
           );
         });
 
+        test('leaves out the ignored workspace packages', () async {
+          final workspaceRoot = createPackage('app');
+          final members = [
+            for (final name in ['first', 'second', 'third'])
+              createPackage(p.join('app', 'packages', name)),
+          ];
+
+          final results = await ProcessOverrides.runZoned(
+            () => TestCLIRunner.test(
+              cwd: workspaceRoot.path,
+              workspace: true,
+              ignore: {'second', 'packages/th*'},
+              logger: logger,
+              testType: TestRunType.dart,
+              overrideTestRunner: runner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            ),
+            runProcess:
+                (
+                  executable,
+                  arguments, {
+                  workingDirectory,
+                  runInShell = false,
+                }) async => ProcessResult(
+                  42,
+                  ExitCode.success.code,
+                  jsonEncode({
+                    'packages': [
+                      {'name': 'app', 'path': workspaceRoot.path},
+                      for (final member in members)
+                        {'name': p.basename(member.path), 'path': member.path},
+                    ],
+                  }),
+                  '',
+                ),
+          );
+
+          expect(
+            results,
+            equals([ExitCode.success.code, ExitCode.success.code]),
+          );
+          expect(
+            startedPackages.map(p.normalize),
+            equals([
+              p.normalize(workspaceRoot.path),
+              p.normalize(members.first.path),
+            ]),
+          );
+        });
+
         test('fails when the workspace packages cannot be listed', () async {
           final workspaceRoot = createPackage('app');
 

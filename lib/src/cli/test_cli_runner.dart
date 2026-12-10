@@ -220,8 +220,11 @@ This command should be run from the root of your ${testType.projectKind} project
     );
 
     if (workspace) {
+      final packages = await Dart.workspacePackages(logger: logger, cwd: cwd);
       return await _runSequentially(
-        await Dart.workspacePackages(logger: logger, cwd: cwd),
+        packages.where(
+          (package) => !ignore.ignores(p.relative(package, from: cwd)),
+        ),
         cmd: testPackage,
       );
     }
