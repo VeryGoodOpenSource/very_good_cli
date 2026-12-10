@@ -143,9 +143,15 @@ class TestCLIRunner {
     required bool recursive,
     required bool workspace,
     required List<String> rest,
+    required String rawPackageConcurrency,
     required TestRunType testType,
     required Logger logger,
   }) {
+    if ((int.tryParse(rawPackageConcurrency) ?? 0) < 1) {
+      logger.err('--package-concurrency must be a positive integer.');
+      return ExitCode.usage.code;
+    }
+
     if (recursive && workspace) {
       logger.err('Cannot combine --recursive with --workspace.');
       return ExitCode.usage.code;
@@ -196,9 +202,10 @@ This command should be run from the root of your ${testType.projectKind} project
     void Function(String)? stderr,
     List<String>? reportOn,
     bool checkIgnore = false,
+    int packageConcurrency = 1,
     @visibleForTesting VeryGoodTestRunner? overrideTestRunner,
   }) async {
-    final initialCwd = cwd;
+    final initialCwd = _absolutePath(cwd);
 
     final testRunner = overrideTestRunner ?? testType.runner;
 
@@ -212,7 +219,11 @@ This command should be run from the root of your ${testType.projectKind} project
       checkIgnore: checkIgnore,
     );
 
-    Future<int> testPackage(String cwd) => _testPackage(
+    Future<int> testPackage(
+      String cwd, {
+      void Function(String)? out,
+      void Function(String)? err,
+    }) => _testPackage(
       cwd: cwd,
       initialCwd: initialCwd,
       logger: logger,
@@ -223,22 +234,32 @@ This command should be run from the root of your ${testType.projectKind} project
       randomSeed: randomSeed,
       forceAnsi: forceAnsi,
       arguments: arguments,
-      stdout: stdout,
-      stderr: stderr,
+      stdout: out ?? stdout,
+      stderr: err ?? stderr,
     );
 
-    if (workspace) {
-      return await _runSequentially(
-        await Dart.workspacePackages(logger: logger, cwd: cwd),
+    if (!workspace && !recursive) {
+      return await _runCommand<int>(
         cmd: testPackage,
+        cwd: cwd,
+        ignore: ignore,
+        recursive: false,
       );
     }
 
-    return await _runCommand<int>(
+    final packages = workspace
+        ? await Dart.workspacePackages(logger: logger, cwd: cwd)
+        : _pubspecDirectories(cwd: cwd, ignore: ignore);
+    final directories = [
+      for (final package in packages) _absolutePath(package),
+    ];
+
+    return await _runConcurrently(
+      directories,
+      limit: packageConcurrency,
+      stdout: stdout,
+      stderr: stderr,
       cmd: testPackage,
-      cwd: cwd,
-      ignore: ignore,
-      recursive: recursive,
     );
   }
 
@@ -260,7 +281,7 @@ This command should be run from the root of your ${testType.projectKind} project
     await coverageReport.clean();
 
     void noop(String? _) {}
-    final workingDirectory = Directory(p.normalize(cwd)).absolute.path;
+    final workingDirectory = _absolutePath(cwd);
     final path = _displayPath(workingDirectory, from: initialCwd);
 
     stdout?.call('Running "${testType.name} test" in $path ...\n');
@@ -340,6 +361,9 @@ This command should be run from the root of your ${testType.projectKind} project
     );
   }
 
+  static String _absolutePath(String path) =>
+      Directory(p.normalize(path)).absolute.path;
+
   /// The path of [workingDirectory] relative to [from], as shown to the user.
   static String _displayPath(String workingDirectory, {required String from}) {
     final relativePath = p.relative(workingDirectory, from: from);
@@ -407,6 +431,77 @@ This command should be run from the root of your ${testType.projectKind} project
     }
 
     return ExitCode.software.code;
+  }
+}
+
+/// Runs [cmd] on the package [directories], at most [limit] at a time.
+///
+/// Results and output keep the order of [directories]: the first unfinished
+/// package streams its output, the ones after it hold theirs back.
+Future<List<int>> _runConcurrently(
+  List<String> directories, {
+  required int limit,
+  required void Function(String)? stdout,
+  required void Function(String)? stderr,
+  required Future<int> Function(
+    String cwd, {
+    void Function(String) out,
+    void Function(String) err,
+  })
+  cmd,
+}) async {
+  final output = _OrderedOutput(directories.length, stdout, stderr);
+  final results = List<int?>.filled(directories.length, null);
+  var next = 0;
+
+  Future<void> worker() async {
+    // A signal is sticky: stop starting packages, as [_runSequentially] does.
+    while (!(ProcessSignalOverrides.current?.isSigintEmitted ?? false) &&
+        next < directories.length) {
+      final index = next++;
+      results[index] = await cmd(
+        directories[index],
+        out: (text) => output.write(index, text),
+        err: (text) => output.write(index, text, isError: true),
+      ).whenComplete(() => output.finish(index));
+    }
+  }
+
+  await Future.wait([
+    for (var i = 0; i < min(limit, directories.length); i++) worker(),
+  ]);
+  return results.nonNulls.toList();
+}
+
+/// Orders the output of packages that run at the same time.
+class _OrderedOutput(
+  final int count,
+  final void Function(String)? _stdout,
+  final void Function(String)? _stderr,
+) {
+  late final List<List<void Function()>> _held = List.generate(
+    count,
+    (_) => [],
+  );
+  late final List<bool> _done = List.filled(count, false);
+  var _head = 0;
+
+  void write(int index, String text, {bool isError = false}) {
+    void emit() => (isError ? _stderr : _stdout)?.call(text);
+    if (index == _head) {
+      emit();
+    } else {
+      _held[index].add(emit);
+    }
+  }
+
+  void finish(int index) {
+    _done[index] = true;
+    while (_done[_head] && _head < _held.length - 1) {
+      _held[++_head]
+        ..forEach((emit) => emit())
+        ..clear();
+    }
   }
 }
 

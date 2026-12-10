@@ -297,6 +297,7 @@ typedef FlutterTestCommand = Future<List<int>> Function({
   List<String>? reportOn,
   int? shardIndex,
   int? totalShards,
+  int packageConcurrency,
 });
 
 /// {@template test_command}
@@ -325,6 +326,13 @@ class TestCommand({
         'workspace',
         help: 'Run tests for every package of the Pub workspace.',
         negatable: false,
+      )
+      ..addOption(
+        'package-concurrency',
+        defaultsTo: '1',
+        help:
+            'The number of packages tested at the same time, with '
+            '--workspace or --recursive.',
       )
       ..addFlag(
         'optimization',
@@ -517,12 +525,14 @@ class TestCommand({
     final targetPath = path.normalize(Directory.current.absolute.path);
     final recursive = _argResults['recursive'] as bool;
     final workspace = _argResults['workspace'] as bool;
+    final rawPackageConcurrency = _argResults['package-concurrency'] as String;
 
     final targetError = TestCLIRunner.validateTarget(
       targetPath: targetPath,
       recursive: recursive,
       workspace: workspace,
       rest: _argResults.rest,
+      rawPackageConcurrency: rawPackageConcurrency,
       testType: TestRunType.flutter,
       logger: _logger,
     );
@@ -548,7 +558,12 @@ class TestCommand({
       return ExitCode.usage.code;
     }
 
-    return await _runTests(options, recursive: recursive, workspace: workspace);
+    return await _runTests(
+      options,
+      recursive: recursive,
+      workspace: workspace,
+      packageConcurrency: int.parse(rawPackageConcurrency),
+    );
   }
 
   /// Runs `flutter test` with [options] and maps its outcome to an exit code.
@@ -556,6 +571,7 @@ class TestCommand({
     FlutterTestOptions options, {
     required bool recursive,
     required bool workspace,
+    required int packageConcurrency,
   }) {
     return TestCLIRunner.exitCodeOf(
       () => _flutterTest(
@@ -576,6 +592,7 @@ class TestCommand({
         reportOn: options.reportOn.isEmpty ? null : options.reportOn,
         shardIndex: int.tryParse(options.shardIndex ?? ''),
         totalShards: int.tryParse(options.totalShards ?? ''),
+        packageConcurrency: packageConcurrency,
         arguments: options._runnerArguments,
       ),
       logger: _logger,

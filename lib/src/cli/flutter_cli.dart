@@ -168,6 +168,7 @@ class Flutter {
     List<String>? reportOn,
     int? shardIndex,
     int? totalShards,
+    int packageConcurrency = 1,
   }) {
     return TestCLIRunner.test(
       logger: logger,
@@ -194,6 +195,7 @@ class Flutter {
       stdout: stdout,
       stderr: stderr,
       reportOn: reportOn,
+      packageConcurrency: packageConcurrency,
     );
   }
 }
@@ -246,6 +248,17 @@ Future<List<T>> _runCommand<T>({
     return [await cmd(cwd)];
   }
 
+  return await _runSequentially(
+    _pubspecDirectories(cwd: cwd, ignore: ignore),
+    cmd: cmd,
+  );
+}
+
+/// The directories below [cwd] with a `pubspec.yaml`, except the [ignore]d.
+List<String> _pubspecDirectories({
+  required String cwd,
+  required Set<String> ignore,
+}) {
   final pubspecs = _Cmd.sortedPubspecs(
     where: (entity) => !ignore.excludes(entity) && _isPubspec(entity),
     cwd: cwd,
@@ -253,10 +266,7 @@ Future<List<T>> _runCommand<T>({
 
   if (pubspecs.isEmpty) throw PubspecNotFound();
 
-  return await _runSequentially(
-    pubspecs.map((pubspec) => pubspec.parent.path),
-    cmd: cmd,
-  );
+  return [for (final pubspec in pubspecs) pubspec.parent.path];
 }
 
 /// Runs [cmd] on each of the package [directories], one after the other.
