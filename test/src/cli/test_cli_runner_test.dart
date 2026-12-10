@@ -475,17 +475,20 @@ void main() {
                   arguments, {
                   workingDirectory,
                   runInShell = false,
-                }) async => ProcessResult(
-                  42,
-                  ExitCode.success.code,
-                  jsonEncode({
-                    'packages': [
-                      {'name': 'member', 'path': member.path},
-                      {'name': 'app', 'path': workspaceRoot.path},
-                    ],
-                  }),
-                  '',
-                ),
+                }) async => executable == 'cp'
+                // The store clones its files with cp on macOS.
+                ? await Process.run(executable, arguments)
+                : ProcessResult(
+                    42,
+                    ExitCode.success.code,
+                    jsonEncode({
+                      'packages': [
+                        {'name': 'member', 'path': member.path},
+                        {'name': 'app', 'path': workspaceRoot.path},
+                      ],
+                    }),
+                    '',
+                  ),
           );
 
           final store = p.join('.dart_tool', 'very_good_cli', 'test_cache');

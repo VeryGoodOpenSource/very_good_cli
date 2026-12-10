@@ -225,5 +225,96 @@ void main() {
         equals('dart'),
       );
     });
+    group('on macOS', () {
+      setUp(() => store.isMacOSOverride = true);
+
+      test('clones the compiled tests with cp -c', () async {
+        write(storeFile(flutterCache), 'stored');
+        final calls = <List<String>>[];
+
+        await ProcessOverrides.runZoned(
+          () => store.run(package, TestRunType.flutter, () async {
+            expect(
+              packageFile(flutterCache).readAsStringSync(),
+              equals('stored'),
+            );
+            return 0;
+          }),
+          runProcess:
+              (
+                executable,
+                arguments, {
+                runInShell = false,
+                workingDirectory,
+              }) async {
+                calls.add([executable, ...arguments]);
+                File(arguments[1]).copySync(arguments[2]);
+                return ProcessResult(0, 0, '', '');
+              },
+        );
+
+        expect(calls, hasLength(1));
+        expect(
+          calls.single.take(3),
+          equals(['cp', '-c', storeFile(flutterCache).path]),
+        );
+      });
+
+      test('runs the tests without the store when cp -c fails', () async {
+        write(storeFile(flutterCache), 'stored');
+
+        final result = await ProcessOverrides.runZoned(
+          () => store.run(package, TestRunType.flutter, () async {
+            expect(packageFile(flutterCache).existsSync(), isFalse);
+            return 0;
+          }),
+          runProcess: (
+            executable,
+            arguments, {
+            runInShell = false,
+            workingDirectory,
+          }) async => ProcessResult(0, 1, '', 'error'),
+        );
+
+        expect(result, equals(0));
+      });
+
+      test('runs the tests without the store when cp cannot start', () async {
+        write(storeFile(flutterCache), 'stored');
+
+        final result = await ProcessOverrides.runZoned(
+          () => store.run(package, TestRunType.flutter, () async => 0),
+          runProcess: (
+            executable,
+            arguments, {
+            runInShell = false,
+            workingDirectory,
+          }) async => throw const ProcessException('cp', []),
+        );
+
+        expect(result, equals(0));
+      });
+    });
+
+    test('copies the compiled tests on other systems', () async {
+      store.isMacOSOverride = false;
+      write(storeFile(flutterCache), 'stored');
+
+      await ProcessOverrides.runZoned(
+        () => store.run(package, TestRunType.flutter, () async {
+          expect(
+            packageFile(flutterCache).readAsStringSync(),
+            equals('stored'),
+          );
+          return 0;
+        }),
+        runProcess: (
+          executable,
+          arguments, {
+          runInShell = false,
+          workingDirectory,
+        }) => fail('should not run a process'),
+      );
+    });
   });
 }

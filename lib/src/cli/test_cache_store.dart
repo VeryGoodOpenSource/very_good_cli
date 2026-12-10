@@ -30,6 +30,11 @@ class TestCacheStore(
   /// The store files replaced in this run.
   final _refreshed = <String>{};
 
+  /// Whether this runs on macOS, which can be overridden for testing purposes.
+  @visibleForTesting
+  bool? isMacOSOverride;
+  bool get _isMacOS => isMacOSOverride ?? Platform.isMacOS;
+
   /// Runs [test] on the package at [packageRoot], starting from the compiled
   /// tests in the store and keeping the ones it writes.
   ///
@@ -113,7 +118,7 @@ class TestCacheStore(
 
   /// Copies [file] to [target] through a temporary file, so a package never
   /// starts from a partial copy.
-  static Future<void> _copy(File file, String target) async {
+  Future<void> _copy(File file, String target) async {
     await Directory(p.dirname(target)).create(recursive: true);
     final temporary = File(
       p.join(
@@ -122,7 +127,7 @@ class TestCacheStore(
       ),
     );
     try {
-      await file.copy(temporary.path);
+      await _copyFile(file, temporary.path);
       await temporary.rename(target);
     } finally {
       if (temporary.existsSync()) await temporary.delete();
@@ -131,10 +136,25 @@ class TestCacheStore(
 
   static int _copies = 0;
 
+  /// Copies [file] to [target]. On macOS, `cp -c` clones it instead, so both
+  /// share their blocks until one is written, and copies it where the file
+  /// system can't clone.
+  Future<void> _copyFile(File file, String target) async {
+    if (!_isMacOS) {
+      await file.copy(target);
+      return;
+    }
+    final runProcess = ProcessOverrides.current?.runProcess ?? Process.run;
+    final result = await runProcess('cp', ['-c', file.path, target]);
+    if (result.exitCode != 0) {
+      throw FileSystemException('cp -c failed: ${result.stderr}', file.path);
+    }
+  }
+
   static Future<T?> _attempt<T>(Future<T?> Function() action) async {
     try {
       return await action();
-    } on FileSystemException {
+    } on IOException {
       return null;
     }
   }
