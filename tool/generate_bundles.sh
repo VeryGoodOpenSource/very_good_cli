@@ -1,5 +1,4 @@
 #!/bin/bash
-# Runs `mason bundle` to generate bundles for all bricks within the respective templates directories.
 
 bricks=(
     very_good_app_ui

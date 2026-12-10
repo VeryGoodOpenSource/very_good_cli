@@ -10,10 +10,7 @@ typedef VeryGoodTestRunner = Stream<TestEvent> Function({
 });
 
 /// Which test runner to use for running tests.
-enum TestRunType(
-  /// The kind of project the runner tests, as named in messages.
-  final String projectKind,
-) {
+enum TestRunType(final String projectKind) {
   /// Run tests using `flutter test`.
   flutter('Flutter'),
 
@@ -126,17 +123,12 @@ class TestCLIRunner {
           '--total-shards ($totalShards).';
     }
 
-    // Sharding partitions the test files consolidated by the optimizer, so it
-    // cannot work when the optimization is turned off.
     if (!optimizePerformance) {
       return 'Sharding requires the test optimizer, which is disabled by '
           '--no-optimization, --platform, --update-goldens or by targeting '
           'specific test files.';
     }
 
-    // Each shard only exercises a fraction of the codebase, so its coverage is
-    // not representative of the whole suite. Merge the lcov files from every
-    // shard and enforce the threshold in a separate job instead.
     if (rawMinCoverage != null) {
       return '--min-coverage cannot be combined with sharding. Collect '
           'coverage per shard with --coverage, merge the lcov reports, then '
@@ -260,7 +252,6 @@ This command should be run from the root of your ${testType.projectKind} project
     );
   }
 
-  /// Runs the tests of the single package rooted at [cwd].
   static Future<int> _testPackage({
     required String cwd,
     required String initialCwd,
@@ -303,8 +294,6 @@ This command should be run from the root of your ${testType.projectKind} project
         'No tests found for shard ${optimization.shardIndex} in $path\n',
       );
       await optimization.cleanUp();
-      // The merge step downstream still expects a report from every
-      // shard, so leave an empty one behind.
       await coverageReport.writeEmpty();
       return ExitCode.success.code;
     }
@@ -338,18 +327,11 @@ This command should be run from the root of your ${testType.projectKind} project
           ).whenComplete(() async {
             TestRunRecorder.current?.recordPackage(reporter.results);
             await optimization.cleanUp();
-            // A sharded run with every test filtered out collects no
-            // coverage, but the merge step downstream still expects a
-            // report from every shard. Leave an empty one behind and
-            // skip finalize, like [isEmptyShard] does.
             if (reporter.exitedWithoutRunningAnyTest &&
                 optimization.shardIndex != null) {
               await coverageReport.writeEmpty();
               return;
             }
-            // Only a successful run is bound to leave coverage behind. One
-            // that was interrupted, or that failed, may not have run any
-            // test.
             await coverageReport.finalize(
               reportExpected: reporter.exitedSuccessfully,
               stdout: stdout,
@@ -358,7 +340,6 @@ This command should be run from the root of your ${testType.projectKind} project
     );
   }
 
-  /// The path of [workingDirectory] relative to [from], as shown to the user.
   static String _displayPath(String workingDirectory, {required String from}) {
     final relativePath = p.relative(workingDirectory, from: from);
     return relativePath == '.' ? '.' : '.${p.context.separator}$relativePath';
@@ -392,9 +373,6 @@ This command should be run from the root of your ${testType.projectKind} project
     }
   }
 
-  /// Logs [error], along with its uncovered lines when it is asked to list
-  /// them and carries any, and
-  /// returns the exit code an unmet coverage threshold reports.
   static int _handleMinCoverageNotMet(
     MinCoverageNotMet error, {
     required Logger logger,
@@ -428,8 +406,6 @@ This command should be run from the root of your ${testType.projectKind} project
   }
 }
 
-/// The exit code `dart test` and `flutter test` use when no test ran, for
-/// example because `--exclude-tags` filtered out every test.
 const _noTestsRanExitCode = 79;
 
 Future<int> _testCommand({
@@ -466,11 +442,6 @@ Future<int> _testCommand({
     return completer.complete(ExitCode.success.code);
   });
 
-  // The broadcast [sigintWatch] does not replay events to late listeners, so a
-  // SIGINT emitted before this subscription — for example while [_testPackage]
-  // awaited [coverageReport.clean] or [optimizer.apply] — would be dropped and
-  // the test subprocess would still be spawned and never signalled. Honour the
-  // sticky [isSigintEmitted] flag here and tear down before starting the run.
   if (ProcessSignalOverrides.current?.isSigintEmitted ?? false) {
     unawaited(timerSubscription.cancel());
     unawaited(sigintWatchSubscription.cancel());
@@ -502,10 +473,7 @@ Future<int> _testCommand({
   return completer.future;
 }
 
-/// The exit code a test run that ended with [event] reports.
 int _exitCodeOfEvent(ExitTestEvent event, TestOptimization optimization) {
-  // A shard can end up holding only tests that the given tags
-  // filter out, which is expected and not a failure.
   final noTestsRanInShard =
       optimization.shardIndex != null && event.exitCode == _noTestsRanExitCode;
 

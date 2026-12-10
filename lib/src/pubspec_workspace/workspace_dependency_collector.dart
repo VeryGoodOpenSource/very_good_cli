@@ -32,7 +32,6 @@ class WorkspaceDependencyCollector({
     }
   }
 
-  /// Visits every member directory matched by a single `workspace:` [entry].
   void _visitEntry(Directory directory, String entry) {
     final isLiteral = !_globCharacters.hasMatch(entry);
     final memberDirectories = _expandMembers(
@@ -47,14 +46,6 @@ class WorkspaceDependencyCollector({
     }
   }
 
-  /// Parses the member pubspec at [memberDirectory], warning when it is
-  /// skipped.
-  ///
-  /// Glob-matched directories without a pubspec.yaml are skipped silently, so
-  /// a common `packages/*` workspace does not warn for documentation or
-  /// fixture folders sitting next to packages. Literal entries, and
-  /// glob-matched directories whose pubspec.yaml is present but unparseable,
-  /// keep the warning so real misconfigurations are still surfaced.
   Pubspec? _parseMember(Directory memberDirectory, {required bool isLiteral}) {
     final memberPubspec = _tryParsePubspecWithOverrides(memberDirectory);
     final memberPubspecFile = File(

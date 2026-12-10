@@ -79,12 +79,6 @@ class ToolRun({
     );
   }
 
-  /// Classifies [exitCode] with [ToolFailureType.fromExitCode], unless the
-  /// license check recorded banned dependencies.
-  ///
-  /// A banned license exits with [ExitCode.config], like an invalid
-  /// configuration does, but the arguments were valid and the check did its
-  /// job: it is a [ToolFailureType.business] failure, not a validation one.
   ToolFailureType _recordedFailureType(int exitCode) =>
       _licenseRecorder.bannedDependencies != null
       ? ToolFailureType.business
@@ -128,13 +122,6 @@ class ToolRun({
     failureType: ToolFailureType.timeout,
   );
 
-  /// Refines [failureType]'s default [ToolFailureType.failureReason] with
-  /// what the test run or the license check recorded.
-  ///
-  /// For a [ToolFailureType.business] failure, banned dependencies name a
-  /// banned license, and failing tests take precedence over an unmet coverage
-  /// threshold, since they are the actionable cause. Any other type uses its
-  /// default reason.
   ToolFailureReason _recordedReason(ToolFailureType failureType) {
     if (failureType == ToolFailureType.business) {
       if (_licenseRecorder.bannedDependencies != null) {
@@ -157,18 +144,6 @@ class ToolRun({
     testResults: _recorder.results,
   ).toCallToolResult();
 
-  /// Builds a structured JSON failure result from [reason] and [failureType].
-  ///
-  /// The failure reason is picked from [isUsageError] (which upgrades a
-  /// [ToolFailureType.validation] failure to [ToolFailureReason.usageError])
-  /// and otherwise refined with [_recordedReason] from the test run and
-  /// license check side channels, so every caller passes the context they
-  /// have and the single decision lives here.
-  ///
-  /// The captured command output is surfaced as `partialResults` so any
-  /// diagnostics emitted before a failure or throw are preserved. A short
-  /// human-readable summary is also logged to the real stderr (the stdio
-  /// transport forbids non-JSON on stdout, so stderr is free for diagnostics).
   CallToolResult _failure(
     String reason, {
     required ToolFailureType failureType,
@@ -281,7 +256,6 @@ class CapturingStdout(final StringBuffer _buffer) implements Stdout {
   IOSink get nonBlocking => this;
 }
 
-/// Matches a CSI ANSI escape sequence (colors, cursor moves, line erases).
 final _ansiEscape = RegExp(r'\x1B\[[0-?]*[ -/]*[@-~]');
 
 /// Renders raw captured command output as plain text for a tool result.

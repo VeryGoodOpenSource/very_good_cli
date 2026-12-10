@@ -80,12 +80,7 @@ class _ProcessOverridesScope(final RunProcess? _runProcess)
   }
 }
 
-/// Abstraction for running commands via command-line.
 class _Cmd {
-  /// Runs the specified [cmd] with the provided [args].
-  ///
-  /// If [timeout] is provided, the process will be terminated after the
-  /// specified duration with a [ProcessException].
   static Future<ProcessResult> run(
     String cmd,
     List<String> args, {
@@ -136,22 +131,12 @@ class _Cmd {
     return sortedPubspecs(where: where, cwd: cwd).map(run);
   }
 
-  /// Returns the pubspec entries under [cwd] that match [where], sorted
-  /// deterministically across platforms.
-  ///
-  /// Factored out of [runWhere] so callers that need to iterate the matches
-  /// sequentially (and short-circuit between iterations) can do so without
-  /// eagerly starting the next future on each `moveNext` the way `.map` does.
   static List<FileSystemEntity> sortedPubspecs({
     required bool Function(FileSystemEntity) where,
     String cwd = '.',
   }) {
     return Directory(cwd).listSync(recursive: true).where(where).toList()
       ..sort((a, b) {
-        /// Linux and macOS have different sorting behaviors
-        /// regarding the order that the list of folders/files are returned.
-        /// To ensure consistency across platforms, we apply a
-        /// uniform sorting logic.
         final aSplit = p.split(a.path);
         final bSplit = p.split(b.path);
         final aLevel = aSplit.length;

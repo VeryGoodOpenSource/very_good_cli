@@ -45,7 +45,6 @@ class const CoverageMetrics({
   static bool _isExcluded(String? file, List<Glob> excludedGlobs) =>
       file != null && excludedGlobs.any((glob) => glob.matches(file));
 
-  /// Line numbers in [record] that were instrumented but never hit.
   static List<int> _uncoveredLineNumbersOf(Record record) => [
     for (final detail in record.lines?.details ?? const <Never>[])
       if (detail.line case final line? when (detail.hit ?? 1) == 0) line,

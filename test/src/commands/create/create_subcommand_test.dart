@@ -1806,9 +1806,6 @@ workspace:
       group('with --workspace', () {
         const arguments = ['create_subcommand', 'test_project', '--workspace'];
 
-        /// Writes a `pubspec.yaml` that resolves from a workspace (unless
-        /// [resolution] says otherwise) in [directory], and returns the
-        /// generated file.
         GeneratedFile writePubspec(
           String directory, {
           String resolution = 'resolution: workspace',
@@ -1824,9 +1821,6 @@ $resolution
           return GeneratedFile.created(path: file.path);
         }
 
-        /// Makes the generator write the workspace members at [members] and
-        /// the packages that do not resolve from a workspace at [standalone]
-        /// when it generates.
         void whenGenerates({
           List<String> members = const [],
           List<String> standalone = const [],
@@ -2003,7 +1997,6 @@ workspace:
               logger: any(named: 'logger'),
             ),
           ).thenAnswer((_) async {
-            // Reading a directory as a file fails on every platform.
             workspacePubspec.deleteSync();
             Directory(workspacePubspec.path).createSync();
             return [writePubspec(path.join(packagesPath, 'test_project'))];
