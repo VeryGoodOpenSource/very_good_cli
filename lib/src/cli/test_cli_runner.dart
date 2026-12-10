@@ -436,8 +436,9 @@ This command should be run from the root of your ${testType.projectKind} project
 
 /// Runs [cmd] on the package [directories], at most [limit] at a time.
 ///
-/// Results and output keep the order of [directories]: the first unfinished
-/// package streams its output, the ones after it hold theirs back.
+/// When more than one runs at a time, packages with the most test files start
+/// first. Results and output keep the order of [directories]: the first
+/// unfinished package streams its output, the ones after it hold theirs back.
 Future<List<int>> _runConcurrently(
   List<String> directories, {
   required int limit,
@@ -452,13 +453,18 @@ Future<List<int>> _runConcurrently(
 }) async {
   final output = _OrderedOutput(directories.length, stdout, stderr);
   final results = List<int?>.filled(directories.length, null);
+  final starts = List.generate(directories.length, (index) => index);
+  if (limit > 1) {
+    final sizes = directories.map(_testFileCount).toList();
+    mergeSort(starts, compare: (a, b) => sizes[b].compareTo(sizes[a]));
+  }
   var next = 0;
 
   Future<void> worker() async {
     // A signal is sticky: stop starting packages, as [_runSequentially] does.
     while (!(ProcessSignalOverrides.current?.isSigintEmitted ?? false) &&
         next < directories.length) {
-      final index = next++;
+      final index = starts[next++];
       results[index] = await cmd(
         directories[index],
         out: (text) => output.write(index, text),
@@ -471,6 +477,17 @@ Future<List<int>> _runConcurrently(
     for (var i = 0; i < min(limit, directories.length); i++) worker(),
   ]);
   return results.nonNulls.toList();
+}
+
+/// The number of test files in the package at [directory].
+int _testFileCount(String directory) {
+  final tests = Directory(p.join(directory, 'test'));
+  return tests.existsSync()
+      ? tests
+            .listSync(recursive: true)
+            .where((entity) => entity.path.endsWith('_test.dart'))
+            .length
+      : 0;
 }
 
 /// Orders the output of packages that run at the same time.

@@ -635,6 +635,144 @@ void main() {
           expect(await run, equals(List.filled(2, ExitCode.success.code)));
         });
 
+        test('starts the packages with the most test files first when they run '
+            'concurrently', () async {
+          Directory packageWithTests(String name, int count) {
+            final directory = createPackage(name);
+            for (var i = 0; i < count; i++) {
+              File(p.join(directory.path, 'test', 'src', '${i}_test.dart'))
+                  .createSync(recursive: true);
+            }
+            return directory;
+          }
+
+          final small = packageWithTests('small', 1);
+          final untested = createPackage('untested');
+          Directory(p.join(untested.path, 'test')).deleteSync();
+          final large = packageWithTests('large', 3);
+          final medium = packageWithTests('medium', 2);
+          final packages = [small, untested, large, medium];
+          final releases = {
+            for (final dir in packages)
+              p.normalize(dir.path): Completer<void>(),
+          };
+
+          Stream<TestEvent> blockingRunner({
+            List<String>? arguments,
+            String? workingDirectory,
+            Map<String, String>? environment,
+            bool runInShell = false,
+          }) async* {
+            startedPackages.add(p.normalize(workingDirectory!));
+            await releases[p.normalize(workingDirectory)]!.future;
+            yield const DoneTestEvent(success: true, time: 0);
+            yield const ExitTestEvent(exitCode: 0, time: 0);
+          }
+
+          final run = ProcessOverrides.runZoned(
+            () => TestCLIRunner.test(
+              cwd: small.path,
+              workspace: true,
+              packageConcurrency: 2,
+              logger: logger,
+              testType: TestRunType.dart,
+              overrideTestRunner: blockingRunner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            ),
+            runProcess:
+                (
+                  executable,
+                  arguments, {
+                  workingDirectory,
+                  runInShell = false,
+                }) async => ProcessResult(
+                  42,
+                  ExitCode.success.code,
+                  jsonEncode({
+                    'packages': [
+                      for (final dir in packages)
+                        {'name': p.basename(dir.path), 'path': dir.path},
+                    ],
+                  }),
+                  '',
+                ),
+          );
+
+          Future<void> release(Directory package) async {
+            releases[p.normalize(package.path)]!.complete();
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          expect(
+            startedPackages,
+            unorderedEquals([
+              p.normalize(large.path),
+              p.normalize(medium.path),
+            ]),
+          );
+          await release(large);
+          expect(startedPackages.last, equals(p.normalize(small.path)));
+          await release(medium);
+          await release(small);
+          // Without a test directory, a package doesn't reach the runner.
+          expect(startedPackages, hasLength(3));
+
+          await run;
+          expect(
+            stdoutLogs.where((line) => line.startsWith('Running')),
+            equals([
+              'Running "dart test" in . ...\n',
+              for (final name in ['untested', 'large', 'medium'])
+                'Running "dart test" in ${p.join('.', '..', name)} ...\n',
+            ]),
+          );
+        });
+
+        test(
+          'starts the packages in order when they run one at a time',
+          () async {
+            final small = createPackage('small');
+            final large = createPackage('large');
+            File(p.join(large.path, 'test', 'large_test.dart')).createSync();
+
+            await ProcessOverrides.runZoned(
+              () => TestCLIRunner.test(
+                cwd: small.path,
+                workspace: true,
+                logger: logger,
+                testType: TestRunType.dart,
+                overrideTestRunner: runner,
+                stdout: stdoutLogs.add,
+                stderr: stderrLogs.add,
+              ),
+              runProcess:
+                  (
+                    executable,
+                    arguments, {
+                    workingDirectory,
+                    runInShell = false,
+                  }) async => ProcessResult(
+                    42,
+                    ExitCode.success.code,
+                    jsonEncode({
+                      'packages': [
+                        for (final dir in [small, large])
+                          {'name': p.basename(dir.path), 'path': dir.path},
+                      ],
+                    }),
+                    '',
+                  ),
+            );
+
+            expect(
+              startedPackages.map(p.normalize),
+              equals([p.normalize(small.path), p.normalize(large.path)]),
+            );
+          },
+        );
+
         test('shows the packages relative to a working directory that moves '
             'while the optimizer runs', () async {
           final first = createPackage('first');
