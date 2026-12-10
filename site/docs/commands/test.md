@@ -89,6 +89,8 @@ very_good test --workspace --package-concurrency 3
 
 Each package still runs up to `--concurrency` test suites at the same time, so the two values multiply.
 
+The packages with the most test files start first, so a large package doesn't start last and keep the run going after the others are done.
+
 ### Machine-readable test reports
 
 If you need a machine-readable summary of your test results (for example to feed a CI tool or convert to JUnit XML), use `--file-reporter`. It maps directly to the `--file-reporter` flag from `flutter test` and `dart test`, and writes the report to a file instead of stdout — so it stays compatible with `very_good test`'s optimization and progress rendering.
