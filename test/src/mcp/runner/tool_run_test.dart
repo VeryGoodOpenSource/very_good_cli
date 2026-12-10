@@ -175,8 +175,6 @@ void main() {
       });
 
       test('maps an error that is not an exception to a business failure', () {
-        // mason throws a StateError when a command prompts without a terminal
-        // attached; it must come back as a structured failure, not escape.
         final stackTrace = StackTrace.current;
         final result = withStderr(
           () => run.resultForError(
@@ -551,7 +549,7 @@ void main() {
         ..writeln('b')
         ..writeln()
         ..writeAll(['c', 'd'], '-')
-        ..writeCharCode(0x65); // 'e'
+        ..writeCharCode('e'.codeUnitAt(0));
       expect(buffer.toString(), equals('anullb\n\nc-de'));
     });
 
@@ -600,7 +598,6 @@ void main() {
     });
 
     test('collapses carriage-return redraws to the settled text', () {
-      // A spinner redrawing one line in place: erase + rewrite per tick.
       expect(
         sanitizeCommandOutput(
           '\r\x1B[2K00:01 +1\r\x1B[2K00:02 +5\r\x1B[2KAll tests passed!',

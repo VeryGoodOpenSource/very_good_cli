@@ -1,11 +1,3 @@
-/// Support for loading Very Good CLI configuration from a
-/// `very_good.yaml` file.
-///
-/// The configuration file lives at the root of a project and allows developers
-/// to persist frequently used CLI parameters so that running the CLI locally
-/// produces the same results as running it on CI.
-library;
-
 import 'dart:io';
 
 import 'package:args/args.dart';
@@ -137,11 +129,6 @@ class const VeryGoodConfig({
     }
   }
 
-  /// Loads a [VeryGoodConfig] from the configuration file directly inside
-  /// [directory], or `null` when the file does not exist.
-  ///
-  /// Throws a [VeryGoodConfigParseException] when the file exists but cannot be
-  /// parsed.
   static VeryGoodConfig? _loadFromDirectory(Directory directory) {
     final file = File(path.join(directory.path, veryGoodConfigFileName));
     if (!file.existsSync()) return null;
@@ -617,10 +604,6 @@ class const VeryGoodPackagesCheckLicensesConfig({
   ];
 }
 
-/// Coerces a `num` or `String` value into a `String`.
-///
-/// Options are stored as strings to match the CLI's argument parsing (which
-/// always yields strings) but are naturally written as numbers in YAML.
 String? _numAsString(Object? value) {
   if (value == null) return null;
   if (value is num) return value.toString();
@@ -628,9 +611,6 @@ String? _numAsString(Object? value) {
   throw FormatException('Expected a number or string but got `$value`.');
 }
 
-/// Coerces and validates a positive integer option stored as a string.
-///
-/// [key] is the option name used to enrich the error message.
 String? _positiveInt(Object? value, String key) {
   final asString = _numAsString(value);
   if (asString == null) return null;
@@ -643,19 +623,10 @@ String? _positiveInt(Object? value, String key) {
   return asString;
 }
 
-/// Validates and returns the `concurrency` value.
-///
-/// Accepts only positive integers.
 String? _concurrency(Object? value) => _positiveInt(value, 'concurrency');
 
-/// Validates and returns the `timeout` value.
-///
-/// Accepts only positive integers (seconds).
 String? _timeout(Object? value) => _positiveInt(value, 'timeout');
 
-/// Validates and returns the `min_coverage` value.
-///
-/// Accepts only a number between 0 and 100 (inclusive).
 String? _minCoverage(Object? value) {
   final asString = _numAsString(value);
   if (asString == null) return null;
@@ -686,9 +657,6 @@ final List<String> dependencyTypeAllowedValues = [
 /// apart.
 const reporterAllowedValues = ['text', 'csv'];
 
-/// Validates and returns the `collect_coverage_from` value.
-///
-/// Accepts only `imports` or `all`.
 String? _collectCoverageFrom(Object? value) {
   if (value == null) return null;
   if (!collectCoverageFromAllowedValues.contains(value)) {
@@ -697,9 +665,6 @@ String? _collectCoverageFrom(Object? value) {
   return value as String;
 }
 
-/// Validates and returns the `dependency_type` value.
-///
-/// Accepts only the values allowed by the CLI option.
 List<String>? _dependencyType(Object? value) {
   final values = _stringList(value);
   if (values == null) return null;
@@ -714,9 +679,6 @@ List<String>? _dependencyType(Object? value) {
   return values;
 }
 
-/// Validates and returns the `reporter` value.
-///
-/// Accepts only `text` or `csv`.
 String? _reporter(Object? value) {
   if (value == null) return null;
   if (!reporterAllowedValues.contains(value)) {
@@ -725,7 +687,6 @@ String? _reporter(Object? value) {
   return value as String;
 }
 
-/// Coerces a single string or a list of strings into a `List<String>`.
 List<String>? _stringList(Object? value) {
   if (value == null) return null;
   if (value is String) return [value];

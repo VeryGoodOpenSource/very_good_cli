@@ -1,12 +1,9 @@
 import 'package:hooks/test_metadata.dart';
 import 'package:test/test.dart';
 
-/// Wraps [annotations] above a `library;` directive, the shape `package:test`
-/// reads metadata from.
 String library(String annotations) =>
     '$annotations\nlibrary;\n\nvoid main() {}';
 
-/// Matches metadata that forwards no annotation to the bundle.
 final Matcher forwardsNothing = isA<TestMetadata>().having(
   (metadata) => metadata.arguments,
   'arguments',

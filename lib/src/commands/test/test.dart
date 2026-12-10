@@ -235,17 +235,11 @@ class FlutterTestOptions._({
       !updateGoldens &&
       platform == null;
 
-  /// The coverage threshold the run enforces. A threshold inherited from
-  /// `very_good.yaml` only applies to un-sharded runs: a single shard covers a
-  /// fraction of the code and would fail it.
   double? get _enforcedMinCoverage => totalShards == null ? minCoverage : null;
 
-  /// Whether the run collects coverage, which enforcing a threshold and
-  /// listing the uncovered lines need too.
   bool get _shouldCollectCoverage =>
       collectCoverage || _enforcedMinCoverage != null || showUncovered;
 
-  /// The arguments forwarded to `flutter test`.
   List<String> get _runnerArguments => [
     if (excludeTags != null) ...['-x', excludeTags!],
     if (tags != null) ...['-t', tags!],
@@ -263,7 +257,6 @@ class FlutterTestOptions._({
     ...rest,
   ];
 
-  /// The `--dart-define` and `--dart-define-from-file` arguments.
   List<String> get _dartDefineArguments => [
     for (final value in dartDefine ?? const <String>[]) '--dart-define=$value',
     for (final value in dartDefineFromFile ?? const <String>[])
@@ -556,7 +549,6 @@ class TestCommand({
     return await _runTests(options, recursive: recursive, workspace: workspace);
   }
 
-  /// Runs `flutter test` with [options] and maps its outcome to an exit code.
   Future<int> _runTests(
     FlutterTestOptions options, {
     required bool recursive,

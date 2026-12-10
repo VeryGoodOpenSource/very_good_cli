@@ -1,11 +1,7 @@
 part of 'cli.dart';
 
-/// The file name of the test optimizer's generated bundle, as the test runner
-/// reports it in a load failure.
 const _optimizerBundleName = '.test_optimizer.dart';
 
-/// Prints the progress of a test run as its [TestEvent]s arrive, and keeps
-/// the tally of passing, skipped and failing tests the summary is made of.
 class _TestEventReporter({
   required final void Function(String) stdout,
   required final void Function(String) stderr,
@@ -17,8 +13,6 @@ class _TestEventReporter({
   final _tests = <int, Test>{};
   final _failedTestErrorMessages = <String, List<String>>{};
 
-  /// Failing tests, keyed by the runner's `testID` so a test that emits more
-  /// than one error is counted and listed once with its first error.
   final _failingTestsById = <int, FailingTest>{};
 
   var _successCount = 0;
@@ -26,7 +20,6 @@ class _TestEventReporter({
   var _durationMs = 0;
   int? _exitCode;
 
-  /// An immutable snapshot of what this reporter recorded during the run.
   TestRunResults get results => TestRunResults(
     passed: _successCount,
     skipped: _skipCount,
@@ -34,14 +27,8 @@ class _TestEventReporter({
     failingTests: List.unmodifiable(_failingTestsById.values),
   );
 
-  /// Whether the test process exited successfully.
-  ///
-  /// A run that was interrupted before the test process exited is not.
   bool get exitedSuccessfully => _exitCode == ExitCode.success.code;
 
-  /// Whether the test process exited with the "no tests ran" exit code,
-  /// which happens when every test was filtered out, for example by
-  /// `--exclude-tags`. A run that did not reach the test process is not.
   bool get exitedWithoutRunningAnyTest => _exitCode == _noTestsRanExitCode;
 
   void report(TestEvent event) {
@@ -101,13 +88,6 @@ class _TestEventReporter({
     ];
   }
 
-  /// The path reported by the runner, resolved against the package [cwd] and
-  /// expressed relative to the current working directory so paths in a
-  /// recursive run keep their package prefix.
-  ///
-  /// A load failure in an optimized run points at the generated optimizer
-  /// bundle, which is deleted once the run ends. The bundle's own `test`
-  /// directory is reported instead so the path still names a file that exists.
   String _relativizeReportPath(String path) {
     final resolved = p.relative(p.join(cwd, path));
     final basename = p.basename(resolved);
@@ -185,8 +165,6 @@ class _TestEventReporter({
     return lines.toString();
   }
 
-  /// The file and name [testID] is reported under, once the bundling of the
-  /// test optimizer is undone.
   ({String path, String name}) _resolveReport(int testID) {
     final test = _tests[testID]!;
     final suite = _suites[test.suiteID]!;
@@ -211,11 +189,8 @@ class _TestEventReporter({
   }
 }
 
-/// The longest [_summarize] keeps an error to.
 const _maxErrorSummaryLength = 200;
 
-/// Collapses [error] into a single line of at most [_maxErrorSummaryLength]
-/// characters.
 String _summarize(String error) {
   final summary = error
       .split('\n')
@@ -227,11 +202,6 @@ String _summarize(String error) {
       : '${summary.substring(0, _maxErrorSummaryLength - 1)}…';
 }
 
-/// The name of the outermost non-empty group [test] belongs to.
-///
-/// For a test running inside the optimized bundle this is the path of the file
-/// it was written in, relative to `test`, which is what
-/// [TestOptimization.resolveReport] needs to undo the bundling.
 String? _topGroupName(Test test, Map<int, TestGroup> groups) => test.groupIDs
     .map((groupID) => groups[groupID]?.name)
     .firstWhereOrNull((groupName) => groupName?.isNotEmpty ?? false);
@@ -244,13 +214,8 @@ final int _lineLength = () {
   }
 }();
 
-/// Clears the current terminal line and moves the cursor to its start.
 const _clearLine = '\u001B[2K\r';
 
-// The extension is intended to be unnamed, but it's not possible due to
-// an issue with Dart SDK 2.18.0.
-//
-// Once the min Dart SDK is bumped, this extension can be unnamed again.
 extension _TestEvent on TestEvent {
   bool shouldCancelTimer() {
     final event = this;

@@ -1,5 +1,4 @@
 // @ts-check
-// Note: type annotations allow type checking and IDEs autocompletion
 
 const lightCodeTheme = require('prism-react-renderer').themes.vsLight;
 const darkCodeTheme = require('prism-react-renderer').themes.vsDark;
@@ -22,9 +21,6 @@ const config = {
   projectName: 'very_good_cli',
   trailingSlash: false,
 
-  // Even if you don't use internationalization, you can use this field to set useful
-  // metadata like html lang. For example, if your site is Chinese, you may want
-  // to replace "en" with "zh-Hans".
   i18n: {
     defaultLocale: 'en',
     locales: ['en'],

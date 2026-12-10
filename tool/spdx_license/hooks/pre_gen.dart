@@ -1,52 +1,22 @@
-/// A generator that creates the SPDX License enumeration.
-///
-/// For more information, see the `README.md`.
-library;
-
 import 'package:archive/archive.dart';
 import 'package:http/http.dart' as http;
 import 'package:mason/mason.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as path;
 
-/// The SPDX license list URL.
-///
-/// This is the URL of the SPDX license list data on GitHub. It should always
-/// be consistent with PANA's [SPDX license list URL](https://github.com/dart-lang/pana/blob/master/third_party/spdx/update_licenses.dart).
-///
-/// See also:
-///
-/// * [PANA](https://github.com/dart-lang/pana), the Dart package analyzer.
 const _spdxLicenseListUrl =
     'https://github.com/spdx/license-list-data/archive/refs/heads/master.zip';
 
-/// The license list path used by the PANA tool.
-///
-/// The [_spdxLicenseListUrl] has different paths for the license list data; the
-/// PANA tool uses only those under the [_spdxTargetPath].
 const _spdxTargetPath = 'license-list-data-main/json/details';
 
-/// {@template generate_spdx_license_exception}
-/// An exception thrown by the Generate SPDX License tool.
-/// {@endtemplate}
 class GenerateSpdxLicenseException implements Exception {
-  /// {@macro generate_spdx_license_exception}
   const new(String message) : message = '[spdx_license] $message';
 
   final String message;
 }
 
-/// {@macro pre_gen}
 Future<void> run(HookContext context) => preGen(context);
 
-/// {@template pre_gen}
-/// Populates the context `licenses` variable with the SPDX license list, and
-/// the `total` variable with the total number of licenses.
-///
-/// If the user decides to use their own license list, the `licenses` variable
-/// will be populated with the user's list. Otherwise, the SPDX license list
-/// will be downloaded and parsed from the same source as the PANA tool.
-/// {@endtemplate}
 @visibleForTesting
 Future<void> preGen(
   HookContext context, {

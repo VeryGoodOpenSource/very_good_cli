@@ -12,6 +12,8 @@ import 'package:universal_io/io.dart';
 @visibleForTesting
 const fallbackStdoutTerminalColumns = 80;
 
+final _ansiSequence = RegExp('\x1B(?:[@-Z\\-_]|[[0-?]*[ -/]*[@-~])');
+
 /// Extension on the Logger class for custom styled logging.
 extension LoggerX on Logger {
   /// Log a message in the "created" style of the CLI.
@@ -46,10 +48,7 @@ extension LoggerX on Logger {
 
       final currentLine = StringBuffer();
       for (final word in words) {
-        // Replace all ANSI sequences so we can get the true character length.
-        final charLength = word
-            .replaceAll(RegExp('\x1B(?:[@-Z\\-_]|[[0-?]*[ -/]*[@-~])'), '')
-            .length;
+        final charLength = word.replaceAll(_ansiSequence, '').length;
 
         if (currentLine.length + charLength > maxLength) {
           print(currentLine.toString());

@@ -165,13 +165,10 @@ Follow us on GitHub for updates on future releases: ${lightBlue.wrap(link(uri: U
 
   Directory get _configDir {
     if (_isWindows) {
-      // Use localappdata on windows
       final localAppData = environment['LOCALAPPDATA']!;
       return Directory(path.join(localAppData, 'VeryGoodCLI'));
     } else {
-      // Try using XDG config folder
       var dirPath = environment['XDG_CONFIG_HOME'];
-      // Fallback to $HOME if not following XDG specification
       if (dirPath == null || dirPath.isEmpty) {
         dirPath = environment['HOME'];
       }

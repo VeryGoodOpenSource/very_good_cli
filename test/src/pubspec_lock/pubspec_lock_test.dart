@@ -99,15 +99,6 @@ void main() {
   });
 }
 
-/// An example pubspec.lock content used to test the [PubspecLock] class.
-///
-/// It has been artificially crafted to include:
-/// - one pub hosted direct package entry
-/// - one pub hosted direct dev package entry
-/// - one pub hosted transitive package entry
-/// - one pub hosted overridden package entry
-/// - one invalid package entry
-/// - one not pub hosted transitive package entry
 const _pubspecLockContent = '''
 packages:
   very_good_test_runner:
@@ -162,7 +153,6 @@ sdks:
 
 ''';
 
-/// A valid pubspec lock file with no packages.
 const _emptyPubspecLockContent = '''
 sdks:
   dart: ">=3.10.0 <4.0.0"
