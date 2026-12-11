@@ -9,13 +9,11 @@ typedef ExitFn = Never Function(int code);
 
 ExitFn exitFn = exit;
 
-/// The tag that opts a test file out of the optimized bundle.
 const skipVeryGoodOptimizationTag = 'skip_very_good_optimization';
 
 extension TestMetadataBundle on TestMetadata {
   bool get skipsOptimization => tagNames.contains(skipVeryGoodOptimizationTag);
 
-  /// The named arguments to append to a `group` call, each prefixed by `, `.
   String get groupArguments {
     return arguments.entries.map((e) => ', ${e.key}: ${e.value}').join();
   }
@@ -43,9 +41,6 @@ Future<void> run(HookContext context) async {
   final shardIndex = context.vars['shard-index'] as int?;
   final totalShards = context.vars['total-shards'] as int?;
 
-  // The CLI validates these before it gets here, but `mason make` prompts for
-  // them directly, so guard the round-robin below against values that would
-  // never terminate or index out of range.
   if (shardIndex != null &&
       totalShards != null &&
       (totalShards < 1 || shardIndex < 1 || shardIndex > totalShards)) {
@@ -68,12 +63,6 @@ Future<void> run(HookContext context) async {
     tests.map((file) => _parse(file, testDir: testDir.path)),
   );
 
-  // Sorting guarantees a deterministic order across machines, which is what
-  // makes sharding reproducible: `Directory.listSync` order is filesystem
-  // dependent, so without this two runners could disagree on the partition
-  // and either skip or duplicate tests. Tests kept out of the bundle are
-  // dealt out in the same round as the optimized ones, which keeps every
-  // shard within one file of the others.
   final shard = _shardOf(
     parsedTests..sort((a, b) => a.relativePath.compareTo(b.relativePath)),
     shardIndex: shardIndex,
@@ -121,7 +110,6 @@ typedef _ParsedTest = ({
   TestMetadata metadata,
 });
 
-/// Reads and parses [file], keyed by its POSIX path relative to [testDir].
 Future<_ParsedTest> _parse(File file, {required String testDir}) async {
   final content = await file.readAsString();
   return (
@@ -131,13 +119,6 @@ Future<_ParsedTest> _parse(File file, {required String testDir}) async {
   );
 }
 
-/// Returns the subset of [items] that belongs to the shard [shardIndex] out of
-/// [totalShards], or [items] unchanged when sharding is not enabled (either
-/// value is `null`).
-///
-/// Items are dealt out round-robin (index modulo [totalShards]) over the
-/// already sorted [items], which keeps shards balanced in file count and makes
-/// the partition stable for a given test suite.
 List<T> _shardOf<T>(
   List<T> items, {
   required int? shardIndex,

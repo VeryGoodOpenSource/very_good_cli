@@ -251,14 +251,8 @@ class TestTool(super.runner) extends VeryGoodTool {
     return await runner.run(
       _cliArguments(arguments),
       toolName: name,
-      // The package to test is the working directory of the run, not a
-      // positional test target.
       directory: arguments['directory'] as String?,
       requestArguments: arguments,
-      // The budget is enforced by the runner rather than forwarded as a flag:
-      // `dart test` would reject `--timeout`, and `flutter test`'s per-test
-      // timeout does not fire when a test awaits a future that never
-      // completes, which is the hang "timeout_seconds" exists to bound.
       timeout: timeoutSeconds == null
           ? null
           : Duration(seconds: timeoutSeconds),
@@ -303,15 +297,9 @@ class TestTool(super.runner) extends VeryGoodTool {
       ),
       ...arguments.option('platform', '--platform'),
       ...arguments.flag('run_skipped', '--run-skipped'),
-      // `--check-ignore` is only defined by `very_good dart test`.
       if (arguments['dart'] == true)
         ...arguments.negatableFlag('check_ignore', 'check-ignore'),
       ...arguments.flag('show_uncovered', '--show-uncovered'),
-      // Positional test targets go last, after every option, so that they are
-      // parsed as `rest` rather than as a value for the preceding option. The
-      // `--` terminator keeps a target that begins with `-` from being read as
-      // an option; the parser strips it back out of `rest`, so the test command
-      // sees the paths and nothing else.
       if (paths.isNotEmpty) ...['--', ...paths.cast<String>()],
     ];
   }

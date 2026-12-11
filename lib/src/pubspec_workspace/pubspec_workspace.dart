@@ -1,25 +1,3 @@
-/// A small model of a Pub workspace: its root, the members it lists, the
-/// edit that adds members to that list, and a tolerant resolver for the
-/// classification of their dependencies.
-///
-/// It serves two commands and models only what they need.
-///
-/// `create --workspace` finds the workspace that encloses the project it
-/// generates and adds the generated packages to its `workspace:` list.
-///
-/// `packages check licenses` uses the resolver. In a Pub workspace, member
-/// packages share a single `pubspec.lock` at the workspace root, and that lock
-/// classifies every member's direct dependency as `transitive` (only the root
-/// package's own dependencies are classified relative to it). As a result,
-/// running the command at the workspace root reports no direct dependencies.
-/// The resolver rebuilds the correct classification by unioning the
-/// directly-declared dependencies across the root and every member
-/// `pubspec.yaml`.
-///
-/// It mirrors the shape and philosophy of `pubspec_lock.dart`: a small,
-/// tolerant, purpose-built parser.
-library;
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -34,26 +12,16 @@ import 'package:yaml_edit/yaml_edit.dart';
 
 part 'workspace_dependency_collector.dart';
 
-/// The basename of a pubspec file.
 const _pubspecBasename = 'pubspec.yaml';
 
-/// The basename of a pubspec overrides file.
-///
-/// Pub allows this file to replace the top-level `workspace`, `resolution`,
-/// and `dependency_overrides` keys of the sibling `pubspec.yaml`.
 const _pubspecOverridesBasename = 'pubspec_overrides.yaml';
 
-/// Top-level pubspec keys that `pubspec_overrides.yaml` may replace.
 const _overridableKeys = <String>{
   'workspace',
   'resolution',
   'dependency_overrides',
 };
 
-/// Characters that make a workspace entry a glob rather than a literal path.
-///
-/// A workspace entry containing none of these is treated as a literal member
-/// path; anything else is expanded through [Glob].
 final _globCharacters = RegExp(r'[*?\[\]{}]');
 
 /// {@template PubspecWorkspaceParseException}
@@ -208,8 +176,6 @@ class const PubspecWorkspace._({
   /// [entries], either as a literal path or through a glob.
   bool includes(Directory member) {
     final memberEntry = entryFor(member);
-    // A literal path is the no-wildcard case of a glob. Entries are
-    // normalized first, because Pub accepts `./packages/*` and `packages/a/`.
     return entries.any(
       (entry) => Glob(
         path.posix.normalize(entry),
@@ -238,8 +204,6 @@ class const PubspecWorkspace._({
     final file = _workspaceFile;
     final editor = YamlEditor(file.readAsStringSync());
     if (entries.isEmpty) {
-      // An empty list is written inline (`workspace: []`); appending to it
-      // would keep every entry on that single line.
       editor.update([
         'workspace',
       ], wrapAsYamlNode(added, collectionStyle: CollectionStyle.BLOCK));
@@ -253,7 +217,6 @@ class const PubspecWorkspace._({
     return PubspecWorkspace.fromDirectory(root);
   }
 
-  /// The file that declares the `workspace:` list of the [root].
   File get _workspaceFile {
     final overridesFile = File(path.join(root.path, _pubspecOverridesBasename));
     if (overridesFile.existsSync()) {
@@ -262,8 +225,6 @@ class const PubspecWorkspace._({
         if (overrides is Map && overrides.containsKey('workspace')) {
           return overridesFile;
         }
-        // An unparseable overrides file is ignored when reading the workspace,
-        // so the list comes from the pubspec.yaml.
       } on YamlException catch (_) {}
     }
     return File(path.join(root.path, _pubspecBasename));
@@ -321,11 +282,6 @@ List<String> parseWorkspacePackagePaths(String output) {
   ];
 }
 
-/// Reads the `pubspec.yaml` of [directory], overlaying any sibling
-/// `pubspec_overrides.yaml`.
-///
-/// Returns `null` when [directory] has no `pubspec.yaml`, and throws a
-/// [PubspecWorkspaceParseException] when it has one that cannot be parsed.
 ({File file, Pubspec pubspec})? _readPubspec(Directory directory) {
   final file = File(path.join(directory.path, _pubspecBasename));
   if (!file.existsSync()) return null;
@@ -336,16 +292,6 @@ List<String> parseWorkspacePackagePaths(String output) {
   return (file: file, pubspec: pubspec);
 }
 
-/// Tolerantly parses the pubspec at [directory], overlaying any sibling
-/// `pubspec_overrides.yaml`.
-///
-/// Overrides replace the corresponding top-level `workspace`, `resolution`,
-/// and `dependency_overrides` keys (they do not merge with them), matching
-/// Pub's semantics. Any other key in the overrides file is ignored.
-///
-/// Returns `null` when the pubspec.yaml file does not exist or cannot be
-/// parsed. When the overrides file exists but cannot be parsed, falls back to
-/// the pubspec.yaml alone rather than treating the whole package as broken.
 Pubspec? _tryParsePubspecWithOverrides(Directory directory) {
   final pubspecFile = File(path.join(directory.path, _pubspecBasename));
   if (!pubspecFile.existsSync()) return null;
@@ -383,17 +329,6 @@ Pubspec? _tryParsePubspecWithOverrides(Directory directory) {
   }
 }
 
-/// Expands a single `workspace:` [entry] relative to [base] into the member
-/// directories it matches.
-///
-/// A literal path is the no-wildcard case of a glob, so one code path covers
-/// both. Only existing directories are returned. When [isLiteral] is `false`
-/// (the entry contains glob wildcards), matches are further filtered to
-/// directories containing a `pubspec.yaml`, and no warning is emitted when the
-/// filter or the glob itself returns nothing — a `packages/*` workspace
-/// legitimately co-exists with non-package folders and with an empty
-/// `packages/` directory. Literal entries continue to warn on no-match so
-/// typo'd `workspace:` entries are still visible.
 Iterable<Directory> _expandMembers(
   Directory base,
   String entry, {
@@ -403,12 +338,6 @@ Iterable<Directory> _expandMembers(
   List<FileSystemEntity> matches;
   try {
     matches = Glob(entry).listSync(root: base.path);
-    // A missing intermediate directory (e.g. `packages/*` when `packages/`
-    // does not exist) surfaces as a FileSystemException; treat it as no match.
-    //
-    // On Unix, globbing into a path whose intermediate segment is a file
-    // throws (ENOTDIR); on Windows glob swallows it internally, so this catch
-    // is unreachable there and cannot be covered on both platforms.
     // coverage:ignore-start
   } on FileSystemException {
     matches = const [];

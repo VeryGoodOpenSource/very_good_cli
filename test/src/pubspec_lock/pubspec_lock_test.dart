@@ -214,15 +214,6 @@ void main() {
   });
 }
 
-/// An example pubspec.lock content used to test the [PubspecLock] class.
-///
-/// It has been artificially crafted to include:
-/// - one pub hosted direct package entry
-/// - one pub hosted direct dev package entry
-/// - one pub hosted transitive package entry
-/// - one pub hosted overridden package entry
-/// - one invalid package entry
-/// - one not pub hosted transitive package entry
 const _pubspecLockContent = '''
 packages:
   very_good_test_runner:
@@ -277,7 +268,6 @@ sdks:
 
 ''';
 
-/// A pubspec.lock whose `broken` entry has no dependency type.
 const _unparseablePackagePubspecLockContent = '''
 packages:
   yaml:
@@ -299,7 +289,6 @@ sdks:
 
 ''';
 
-/// A pubspec.lock whose only package entry has no name.
 const _namelessPackagePubspecLockContent = '''
 packages:
   1:
@@ -312,14 +301,12 @@ packages:
 
 ''';
 
-/// A pubspec.lock whose only package entry is not a map.
 const _nonMapPackagePubspecLockContent = '''
 packages:
   yaml: transitive
 
 ''';
 
-/// A pubspec.lock whose only package entry has an unknown dependency type.
 const _unknownDependencyPubspecLockContent = '''
 packages:
   yaml:
@@ -332,7 +319,6 @@ packages:
 
 ''';
 
-/// A pubspec.lock whose only package entry has no source.
 const _sourcelessPackagePubspecLockContent = '''
 packages:
   yaml:
@@ -344,7 +330,6 @@ packages:
 
 ''';
 
-/// A pubspec.lock whose only hosted package entry has no description.
 const _hostedPackageWithoutDescriptionPubspecLockContent = '''
 packages:
   yaml:
@@ -354,7 +339,6 @@ packages:
 
 ''';
 
-/// A pubspec.lock whose only hosted package entry has no url.
 const _hostedPackageWithoutUrlPubspecLockContent = '''
 packages:
   yaml:
@@ -366,7 +350,6 @@ packages:
 
 ''';
 
-/// A valid pubspec lock file with no packages.
 const _emptyPubspecLockContent = '''
 sdks:
   dart: ">=3.10.0 <4.0.0"

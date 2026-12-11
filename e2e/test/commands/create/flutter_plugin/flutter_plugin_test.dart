@@ -33,9 +33,6 @@ void main() {
         'format',
       ], workingDirectory: pluginDirectory);
 
-      // Verify pigeon generated messages.g.dart for each platform that has a
-      // pigeon input file. The check is conditional so it passes when the
-      // fallback bundle (without pigeon) is used.
       const pigeonPlatforms = ['android', 'ios', 'linux', 'macos', 'windows'];
       for (final platform in pigeonPlatforms) {
         final pigeonInput = File(

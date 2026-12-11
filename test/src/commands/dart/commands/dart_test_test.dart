@@ -58,8 +58,6 @@ const expectedTestUsage = [
       'Run "very_good help" to see global options.',
 ];
 
-// A concrete class should have methods with body
-// and we just want to mock this class for the test.
 abstract class DartTestCommandCall {
   Future<List<int>> call({
     String cwd = '.',
@@ -864,8 +862,6 @@ void main() {
     test(
       '''disables optimizePerformance when rest arguement is not an option''',
       () async {
-        // Reading argResults.rest inside verify() would make mocktail verify
-        // that getter instead of the test runner call.
         final rest = ['my-test.dart'];
         when(() => argResults.rest).thenReturn(rest);
 
@@ -918,8 +914,6 @@ void main() {
     test(
       'enables optimizePerformance when rest arguement is an option',
       () async {
-        // Reading argResults.rest inside verify() would make mocktail verify
-        // that getter instead of the test runner call.
         final rest = ['--track-wdiget-creation'];
         when(() => argResults.rest).thenReturn(rest);
 

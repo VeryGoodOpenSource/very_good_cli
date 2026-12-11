@@ -199,25 +199,17 @@ class DartTestOptions._({
       !TestCLIRunner.isTargettingTestFiles(rest) &&
       platform == null;
 
-  /// The coverage threshold the run enforces. A threshold inherited from
-  /// `very_good.yaml` only applies to un-sharded runs: a single shard covers a
-  /// fraction of the code and would fail it.
   double? get _enforcedMinCoverage => totalShards == null ? minCoverage : null;
 
-  /// Whether the run collects coverage, which enforcing a threshold and
-  /// listing the uncovered lines need too.
   bool get _shouldCollectCoverage =>
       collectCoverage || _enforcedMinCoverage != null || showUncovered;
 
-  /// The arguments forwarded verbatim to `dart test`.
   List<String> get _runnerArguments => [
     if (excludeTags != null) ...['-x', excludeTags!],
     if (tags != null) ...['-t', tags!],
     if (failFast) '--fail-fast',
     if (runSkipped) '--run-skipped',
     if (platform != null) ...['--platform', platform!],
-    // `dart test` defaults to half the available cores, so the documented
-    // concurrency of 1 for --platform runs has to be passed explicitly.
     ...['-j', if (platform != null) '1' else concurrency],
     if (fileReporter != null) '--file-reporter=$fileReporter',
     ...rest,
@@ -464,7 +456,6 @@ class DartTestCommand({
     return await _runTests(options, recursive: recursive, workspace: workspace);
   }
 
-  /// Runs `dart test` with [options] and maps its outcome to an exit code.
   Future<int> _runTests(
     DartTestOptions options, {
     required bool recursive,

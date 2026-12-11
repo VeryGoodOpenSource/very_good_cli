@@ -650,7 +650,6 @@ and limitations under the License.''');
         );
 
         group('reports licenses', () {
-          /// A map of dependencies by type from [_validPubspecLockContent].
           const dependenciesByType = {
             dependencyTypeMainDirectOption: ['very_good_test_runner'],
             dependencyTypeDevDirectOption: ['very_good_analysis'],
@@ -2197,13 +2196,6 @@ packages:
   });
 }
 
-/// A valid pubspec lock file.
-///
-/// It has been artificially crafted to include:
-/// - one hosted direct dependency
-/// - one hosted direct dev dependency
-/// - one hosted transitive dependency
-/// - one hosted overridden dependency
 const _validPubspecLockContent = '''
 packages:
   very_good_test_runner:
@@ -2243,12 +2235,6 @@ sdks:
 
 ''';
 
-/// A valid pubspec lock file.
-///
-/// It has been artificially crafted to include:
-/// - two hosted direct dependency
-/// - two hosted direct dev dependency
-/// - two hosted transitive dependency
 const _validMultiplePubspecLockContent = '''
 packages:
   very_good_analysis:
@@ -2304,14 +2290,12 @@ sdks:
 
 ''';
 
-/// A valid pubspec lock file with no dependencies.
 const _emptyPubspecLockContent = '''
 sdks:
   dart: ">=3.10.0 <4.0.0"
 
 ''';
 
-/// A workspace-root `pubspec.yaml` declaring two members and its own dev dep.
 const _workspaceRootPubspecContent = '''
 name: workspace_root
 environment:
@@ -2323,8 +2307,6 @@ workspace:
   - packages/pkg_a
 ''';
 
-/// A workspace-root `pubspec.yaml` with one valid member and one pointing to a
-/// missing directory.
 const _missingMemberWorkspaceRootPubspecContent = '''
 name: workspace_root
 environment:
@@ -2334,7 +2316,6 @@ workspace:
   - does_not_exist
 ''';
 
-/// A workspace member `pubspec.yaml` with a hosted direct dependency.
 const _appMemberPubspecContent = '''
 name: app
 resolution: workspace
@@ -2344,7 +2325,6 @@ dependencies:
   very_good_test_runner: ^0.1.2
 ''';
 
-/// A workspace member `pubspec.yaml` with a hosted direct dependency.
 const _pkgAMemberPubspecContent = '''
 name: pkg_a
 resolution: workspace
@@ -2354,8 +2334,6 @@ dependencies:
   cli_completion: ^0.4.0
 ''';
 
-/// A shared workspace `pubspec.lock` where the members' direct dependencies are
-/// marked `transitive`, as pub does at the workspace root.
 const _workspacePubspecLockContent = '''
 packages:
   very_good_test_runner:
