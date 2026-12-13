@@ -1,22 +1,19 @@
-// Expected usage of the plugin will need to be adjacent strings due to format
-// and also be longer than 80 chars.
-// ignore_for_file: no_adjacent_strings_in_list
-
 import 'package:mason/mason.dart';
 import 'package:test/test.dart';
 
 import '../../../helpers/command_helper.dart';
 
 const _expectedDartUsage = [
-  'Command for running dart related commands.\n'
-      '\n'
-      'Usage: very_good dart <subcommand> [arguments]\n'
-      '-h, --help    Print this usage information.\n'
-      '\n'
-      'Available subcommands:\n'
-      '  test   Run tests in a Dart project.\n'
-      '\n'
-      'Run "very_good help" to see global options.',
+  '''
+Command for running dart related commands.
+
+Usage: very_good dart <subcommand> [arguments]
+-h, --help    Print this usage information.
+
+Available subcommands:
+  test   Run tests in a Dart project.
+
+Run "very_good help" to see global options.''',
 ];
 
 void main() {

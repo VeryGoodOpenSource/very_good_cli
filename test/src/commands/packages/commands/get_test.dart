@@ -1,7 +1,3 @@
-// Expected usage of the plugin will need to be adjacent strings due to format
-// and also be longer than 80 chars.
-// ignore_for_file: no_adjacent_strings_in_list, lines_longer_than_80_chars
-
 import 'package:args/args.dart';
 import 'package:mason/mason.dart';
 import 'package:mocktail/mocktail.dart';
@@ -17,14 +13,15 @@ import '../../../../helpers/helpers.dart';
 class _MockArgResults extends Mock implements ArgResults;
 
 const _expectedPackagesGetUsage = [
-  'Get packages in a Dart or Flutter project.\n'
-      '\n'
-      'Usage: very_good packages get [arguments]\n'
-      '-h, --help         Print this usage information.\n'
-      '-r, --recursive    Install dependencies recursively for all nested packages.\n'
-      '    --ignore       Exclude packages from installing dependencies.\n'
-      '\n'
-      'Run "very_good help" to see global options.',
+  '''
+Get packages in a Dart or Flutter project.
+
+Usage: very_good packages get [arguments]
+-h, --help         Print this usage information.
+-r, --recursive    Install dependencies recursively for all nested packages.
+    --ignore       Exclude packages from installing dependencies.
+
+Run "very_good help" to see global options.''',
 ];
 
 void main() {
@@ -784,7 +781,8 @@ environment:
             logger.progress(
               any(
                 that: contains(
-                  'Running "flutter pub get" in .${path.context.separator}plugin_a',
+                  'Running "flutter pub get" in '
+                  '.${path.context.separator}plugin_a',
                 ),
               ),
             );
@@ -793,7 +791,8 @@ environment:
             logger.progress(
               any(
                 that: contains(
-                  'Running "flutter pub get" in .${path.context.separator}plugin_b',
+                  'Running "flutter pub get" in '
+                  '.${path.context.separator}plugin_b',
                 ),
               ),
             );

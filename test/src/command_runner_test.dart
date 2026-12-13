@@ -1,6 +1,3 @@
-// Ignoring for test
-// ignore_for_file: lines_longer_than_80_chars
-
 import 'dart:async';
 import 'dart:io';
 
@@ -38,9 +35,13 @@ const expectedUsage = [
   '  create     very_good create <subcommand> <project-name> [arguments]\n',
   '''             Creates a new very good project in the specified directory.\n''',
   '  dart       Command for running dart related commands.\n',
-  '  mcp        Start the MCP (Model Context Protocol) server. WARNING: This is an experimental package and may change or become unstable without notice. Use it with caution at your own risk.\n',
+  '''
+  mcp        Start the MCP (Model Context Protocol) server. WARNING: This is an experimental package and may change or become unstable without notice. Use it with caution at your own risk.
+''',
   '  packages   Command for managing packages.\n',
-  '  test       Run `flutter test` in a project. (Check very_good dart test for running `dart test` instead.)\n',
+  '''
+  test       Run `flutter test` in a project. (Check very_good dart test for running `dart test` instead.)
+''',
   '  update     Update Very Good CLI.\n',
   '\n',
   'Run "very_good help <command>" for more information about a command.',

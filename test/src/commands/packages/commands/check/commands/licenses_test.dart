@@ -1,9 +1,3 @@
-// Mocking sealed classes is necessary for testing thoroughly.
-// ignore_for_file: subtype_of_sealed_class
-// Expected usage of the plugin will need to be adjacent strings due to format
-// and also be longer than 80 chars.
-// ignore_for_file: no_adjacent_strings_in_list, lines_longer_than_80_chars
-
 import 'dart:io';
 
 import 'package:args/args.dart';
@@ -26,36 +20,45 @@ class _MockProgress extends Mock implements Progress;
 
 class _MockResult extends Mock implements detector.Result;
 
+// Mocking sealed classes is necessary for testing thoroughly.
+// ignore: subtype_of_sealed_class
 class _MockLicenseMatch extends Mock implements detector.LicenseMatch;
 
+// Mocking sealed classes is necessary for testing thoroughly.
+// ignore: subtype_of_sealed_class
 class _MockLicenseWithNGrams extends Mock implements detector.LicenseWithNGrams;
 
+// Mocking sealed classes is necessary for testing thoroughly.
+// ignore: subtype_of_sealed_class
 class _MockPackageConfig extends Mock implements package_config.PackageConfig;
 
+// Mocking sealed classes is necessary for testing thoroughly.
+// ignore: subtype_of_sealed_class
 class _MockPackage extends Mock implements package_config.Package;
 
 const _expectedPackagesCheckLicensesUsage = [
-  "Check packages' licenses in a Dart or Flutter project.\n"
-      '\n'
-      'Usage: very_good packages check licenses [arguments]\n'
-      '-h, --help                           Print this usage information.\n'
-      '    --ignore-retrieval-failures      Disregard licenses that failed to be retrieved.\n'
-      '    --dependency-type                The type of dependencies to check licenses for.\n'
-      '\n'
-      '          [direct-main] (default)    Check for direct main dependencies.\n'
-      '          [direct-dev]               Check for direct dev dependencies.\n'
-      '          [transitive]               Check for transitive dependencies.\n'
-      '          [direct-overridden]        Check for direct overridden dependencies.\n'
-      '\n'
-      '    --allowed                        Only allow the use of certain licenses.\n'
-      '    --forbidden                      Deny the use of certain licenses.\n'
-      '    --skip-packages                  Skip packages from having their licenses checked.\n'
-      '    --reporter                       Lists all licenses.\n'
-      '\n'
-      '          [text]                     Lists licenses without a specific format.\n'
-      '          [csv]                      Lists licenses in a CSV format.\n'
-      '\n'
-      'Run "very_good help" to see global options.',
+  '''
+Check packages' licenses in a Dart or Flutter project.
+
+Usage: very_good packages check licenses [arguments]
+-h, --help                           Print this usage information.
+    --ignore-retrieval-failures      Disregard licenses that failed to be retrieved.
+    --dependency-type                The type of dependencies to check licenses for.
+
+          [direct-main] (default)    Check for direct main dependencies.
+          [direct-dev]               Check for direct dev dependencies.
+          [transitive]               Check for transitive dependencies.
+          [direct-overridden]        Check for direct overridden dependencies.
+
+    --allowed                        Only allow the use of certain licenses.
+    --forbidden                      Deny the use of certain licenses.
+    --skip-packages                  Skip packages from having their licenses checked.
+    --reporter                       Lists all licenses.
+
+          [text]                     Lists licenses without a specific format.
+          [csv]                      Lists licenses in a CSV format.
+
+Run "very_good help" to see global options.''',
 ];
 
 void main() {
@@ -2022,7 +2025,8 @@ workspace: []
           ]);
 
           final errorMessage =
-              'Could not find a $pubspecLockBasename in ${tempDirectory.path}.\n'
+              'Could not find a $pubspecLockBasename in '
+              '${tempDirectory.path}.\n'
               'This package resolves as part of a Pub workspace. '
               'Run the command from the workspace root instead.';
           verify(() => logger.err(errorMessage)).called(1);
