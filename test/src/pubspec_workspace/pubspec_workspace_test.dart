@@ -227,8 +227,33 @@ workspace: []
 ''');
 
         expect(
-          () => PubspecWorkspace.enclosing(directory),
+          () => PubspecWorkspace.enclosing(directory, ceiling: tempDirectory),
           throwsA(isA<PubspecWorkspaceNotFoundException>()),
+        );
+      });
+
+      test('does not climb above the ceiling', () {
+        writePubspec(tempDirectory, '.', '''
+name: workspace_root
+environment:
+  sdk: ^3.11.0
+workspace:
+  - inner/pkg
+''');
+        final inner = Directory(path.join(tempDirectory.path, 'inner'));
+
+        expect(
+          () => PubspecWorkspace.enclosing(
+            Directory(path.join(inner.path, 'pkg')),
+            ceiling: inner,
+          ),
+          throwsA(
+            isA<PubspecWorkspaceNotFoundException>().having(
+              (e) => e.pubspecFile,
+              'pubspecFile',
+              isNull,
+            ),
+          ),
         );
       });
 
@@ -294,6 +319,7 @@ environment:
         expect(
           () => PubspecWorkspace.enclosing(
             Directory(path.join(tempDirectory.path, 'pkg')),
+            ceiling: tempDirectory,
           ),
           throwsA(
             isA<PubspecWorkspaceNotFoundException>().having(
