@@ -8,6 +8,10 @@ part of 'pubspec_workspace.dart';
 class WorkspaceDependencyCollector({
   /// Receives a warning for every skipped workspace member.
   required final Logger logger,
+
+  /// Lists the entities that match a `workspace:` entry under the directory
+  /// that declares it.
+  @visibleForTesting final ListGlob listGlob = _listGlob,
 }) {
   /// Creates a collector that reports skipped members to [logger].
   this;
@@ -39,6 +43,7 @@ class WorkspaceDependencyCollector({
       entry,
       isLiteral: isLiteral,
       logger: logger,
+      listGlob: listGlob,
     );
     for (final memberDirectory in memberDirectories) {
       final memberPubspec = _parseMember(memberDirectory, isLiteral: isLiteral);
