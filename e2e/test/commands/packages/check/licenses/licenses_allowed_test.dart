@@ -6,11 +6,6 @@ import 'package:test/test.dart';
 
 import '../../../../../helpers/helpers.dart';
 
-/// Objectives:
-///
-/// * Generate a new Dart project using (`dart create`)
-/// * Add dependencies to `pubspec.yaml` with an MIT license
-/// * Run `very_good packages check licenses --allowed="MIT"` and expect success
 void main() {
   test(
     'packages check licenses --allowed="MIT,BSD-3-Clause"',

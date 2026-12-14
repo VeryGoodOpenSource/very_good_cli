@@ -22,8 +22,6 @@ void main() {
     registerFallbackValue(_FakePubspec());
   });
 
-  /// Writes a `pubspec.yaml` with [content] into a subdirectory [name]
-  /// (which maybe a nested path) of [root], creating directories as needed.
   Directory writePubspec(Directory root, String name, String content) {
     final directory = Directory(path.join(root.path, name))
       ..createSync(recursive: true);
@@ -229,8 +227,33 @@ workspace: []
 ''');
 
         expect(
-          () => PubspecWorkspace.enclosing(directory),
+          () => PubspecWorkspace.enclosing(directory, ceiling: tempDirectory),
           throwsA(isA<PubspecWorkspaceNotFoundException>()),
+        );
+      });
+
+      test('does not climb above the ceiling', () {
+        writePubspec(tempDirectory, '.', '''
+name: workspace_root
+environment:
+  sdk: ^3.11.0
+workspace:
+  - inner/pkg
+''');
+        final inner = Directory(path.join(tempDirectory.path, 'inner'));
+
+        expect(
+          () => PubspecWorkspace.enclosing(
+            Directory(path.join(inner.path, 'pkg')),
+            ceiling: inner,
+          ),
+          throwsA(
+            isA<PubspecWorkspaceNotFoundException>().having(
+              (e) => e.pubspecFile,
+              'pubspecFile',
+              isNull,
+            ),
+          ),
         );
       });
 
@@ -291,13 +314,12 @@ environment:
         );
       });
 
-      // The search climbs to the filesystem root, so this test assumes that
-      // no ancestor of the system temporary directory has a pubspec.yaml.
       test('throws a $PubspecWorkspaceNotFoundException without a pubspec '
           'when no ancestor has one', () {
         expect(
           () => PubspecWorkspace.enclosing(
             Directory(path.join(tempDirectory.path, 'pkg')),
+            ceiling: tempDirectory,
           ),
           throwsA(
             isA<PubspecWorkspaceNotFoundException>().having(
@@ -336,7 +358,6 @@ environment:
       Directory member(String name) =>
           Directory(path.joinAll([tempDirectory.path, ...name.split('/')]));
 
-      /// The root pubspec whose content ends with [workspace].
       String pubspecWith(String workspace) => '''
 name: workspace_root
 environment:
@@ -880,7 +901,6 @@ environment:
 workspace:
   - app
 ''');
-        // The member points back at itself, forming a cycle.
         writePubspec(tempDirectory, 'app', '''
 name: app
 resolution: workspace
@@ -946,9 +966,6 @@ environment:
 dependencies:
   collection: ^1.18.0
 ''');
-        // A glob-matched directory without a pubspec.yaml is silently skipped:
-        // globs like `packages/*` legitimately co-exist with documentation or
-        // fixture folders and should not emit warnings for them.
         Directory(path.join(tempDirectory.path, 'packages', 'not_a_package'))
             .createSync(recursive: true);
 
@@ -980,8 +997,6 @@ environment:
 dependencies:
   path: ^1.9.0
 ''');
-          // A pubspec.yaml is present but unparseable — the review still wants
-          // this surfaced as a warning even under a glob.
           writePubspec(tempDirectory, 'packages/broken', '{{{ not valid yaml');
 
           final result = PubspecWorkspace.fromDirectory(tempDirectory)
@@ -1009,10 +1024,6 @@ environment:
 dependencies:
   path: ^1.9.0
 ''');
-        // A file where the glob expects a directory makes listing throw a
-        // FileSystemException, which is treated as no match. Since the entry
-        // is a glob, a no-match is silent (an empty `blocked/*` is a
-        // legitimate configuration).
         File(path.join(tempDirectory.path, 'blocked')).writeAsStringSync('');
 
         final result = PubspecWorkspace.fromDirectory(tempDirectory)
@@ -1104,11 +1115,6 @@ flutter:
 
       test('discovers a workspace declared only in the root '
           'pubspec_overrides.yaml', () {
-        // The root pubspec.yaml has no workspace declaration; Pub allows the
-        // workspace list to live in pubspec_overrides.yaml instead. If we
-        // ignore the overrides file we return null and the licenses command
-        // falls back to the lockfile (where every member dependency is
-        // transitive) — that's the failure mode this test guards against.
         writePubspec(tempDirectory, '.', '''
 name: workspace_root
 environment:
@@ -1137,9 +1143,6 @@ dependencies:
       test(
         "applies a member's pubspec_overrides.yaml before walking further",
         () {
-          // The member declares no `workspace:` in its pubspec.yaml, only in
-          // its pubspec_overrides.yaml. The nested member's dependency must
-          // still be picked up.
           writePubspec(tempDirectory, '.', '''
 name: workspace_root
 environment:
@@ -1180,9 +1183,6 @@ dependencies:
       );
 
       test('pubspec_overrides.yaml replaces dependency_overrides entirely', () {
-        // The overrides file replaces, not merges — the pubspec.yaml
-        // dependency_overrides entry must be dropped in favor of the one in
-        // pubspec_overrides.yaml.
         writePubspec(tempDirectory, '.', '''
 name: workspace_root
 environment:
@@ -1351,9 +1351,6 @@ resolution: workspace
 environment:
   sdk: ^3.11.0
 ''');
-          // The override clears the resolution (an empty overrides file that
-          // does not set resolution leaves the pubspec.yaml value alone, so we
-          // set it to something other than 'workspace' to force replacement).
           File(path.join(tempDirectory.path, 'pubspec_overrides.yaml'))
               .writeAsStringSync('''
 resolution: none
@@ -1404,6 +1401,34 @@ resolution: none
 
     test('classify returns an empty map before any visit', () {
       expect(WorkspaceDependencyCollector(logger: logger).classify(), isEmpty);
+    });
+
+    test('treats a workspace entry that cannot be listed as matching no '
+        'directory', () {
+      final collector =
+          WorkspaceDependencyCollector(
+            logger: logger,
+            listGlob: (glob, root) =>
+                throw FileSystemException('Not a directory', root),
+          )..visit(
+            tempDirectory,
+            Pubspec(
+              'root',
+              dependencies: {'http': HostedDependency()},
+              workspace: ['blocked/*', 'app'],
+            ),
+          );
+
+      expect(
+        collector.classify(),
+        equals({'http': PubspecDependencyType.directMain}),
+      );
+      verify(
+        () => logger.warn(
+          '''No workspace member directory matched "app" (resolved from ${tempDirectory.path}).''',
+        ),
+      ).called(1);
+      verifyNoMoreInteractions(logger);
     });
 
     test('visits each directory at most once', () {

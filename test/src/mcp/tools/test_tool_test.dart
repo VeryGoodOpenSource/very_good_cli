@@ -161,9 +161,6 @@ void main() {
 
     group('timeout_seconds', () {
       test('is the budget of the run, not a flag', () async {
-        // The runner enforces the budget: `dart test` would reject the flag
-        // and `flutter test`'s per-test `--timeout` does not fire for a hang
-        // in tester.runAsync.
         await call({'timeout_seconds': 120});
 
         final run = verifyRun(runner);
@@ -224,9 +221,6 @@ void main() {
 
     group('check_ignore', () {
       test('is rejected when true without dart', () async {
-        // `--check-ignore` is only defined by `very_good dart test`.
-        // Forwarding it to `very_good test` (Flutter) exits with 64, so the
-        // tool rejects the combination before running anything.
         const arguments = {'check_ignore': true};
 
         final result = await call(arguments);

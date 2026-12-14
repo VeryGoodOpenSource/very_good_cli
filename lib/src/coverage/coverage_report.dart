@@ -60,17 +60,16 @@ sealed class const CoverageReport({
   /// The coverage settings of the test run.
   required final CoverageOptions options,
 }) {
-  /// {@macro coverage_report}
-  this;
-
   /// The lcov file the report is kept in.
   File get lcovFile => File(p.join(packageRoot, 'coverage', 'lcov.info'));
 
   /// The arguments that make the test runner collect coverage, which are
   /// empty when coverage is not collected.
-  List<String> get collectArguments => [if (options.collect) _collectArgument];
+  List<String> get collectArguments => [
+    if (options.collect) ..._collectArguments,
+  ];
 
-  String get _collectArgument;
+  List<String> get _collectArguments;
 
   /// Deletes the report of a previous run, when coverage is collected.
   Future<void> clean() async {
@@ -124,10 +123,8 @@ sealed class const CoverageReport({
     }
   }
 
-  /// Whether the test runner left the coverage it collected behind.
   bool get _collected;
 
-  /// Leaves the coverage the test runner collected in [lcovFile].
   Future<void> _writeLcov();
 
   Future<void> _check({required void Function(String)? stdout}) async {
@@ -150,8 +147,6 @@ sealed class const CoverageReport({
       );
     }
 
-    // When coverage passes but is below 100%,
-    // show uncovered lines as informational output.
     if (options.showUncovered && uncoveredLines.isNotEmpty) {
       stdout?.call('${formatUncoveredLines(uncoveredLines)}\n');
     }
@@ -169,8 +164,10 @@ final class const FlutterCoverageReport({
   /// {@macro flutter_coverage_report}
   this;
 
+  // Coverage is read from each test's VM service, so the debugging service
+  // that `flutter test` starts for every test file isn't needed.
   @override
-  String get _collectArgument => '--coverage';
+  List<String> get _collectArguments => const ['--coverage', '--no-dds'];
 
   @override
   bool get _collected => lcovFile.existsSync();
@@ -191,7 +188,7 @@ final class const DartCoverageReport({
   this;
 
   @override
-  String get _collectArgument => '--coverage=coverage';
+  List<String> get _collectArguments => const ['--coverage=coverage'];
 
   Directory get _coverageDirectory =>
       Directory(p.join(packageRoot, 'coverage'));

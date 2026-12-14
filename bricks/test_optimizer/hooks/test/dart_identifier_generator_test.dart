@@ -26,7 +26,7 @@ void main() {
 
       test('generates valid dart identifiers', () {
         // For a full specification of valid dart identifiers, read
-        // Section 17.37 from the [Dart Language Specification](https://dart.dev/guides/language/specifications/DartLangSpec-v2.10.pdf).
+        // Section 17.38 from the [Dart Language Specification](https://dart.dev/to/spec-draft).
         final generator = DartIdentifierGenerator();
         final ids = <String>[];
         for (var i = 0; i < 1000; i++) {
@@ -66,13 +66,14 @@ void main() {
   });
 }
 
-// All reserved keywords in [Dart 2.19.2](https://dart.dev/guides/language/language-tour#keywords).
+// All reserved keywords in [Dart 3.14](https://dart.dev/language/keywords).
 const _dartReservedKeywords = [
   'abstract',
   'as',
   'assert',
   'async',
   'await',
+  'base',
   'break',
   'case',
   'catch',
@@ -109,12 +110,14 @@ const _dartReservedKeywords = [
   'mixin',
   'new',
   'null',
+  'of',
   'on',
   'operator',
   'part',
   'required',
   'rethrow',
   'return',
+  'sealed',
   'set',
   'show',
   'static',
@@ -125,9 +128,11 @@ const _dartReservedKeywords = [
   'throw',
   'true',
   'try',
+  'type',
   'typedef',
   'var',
   'void',
+  'when',
   'while',
   'with',
   'yield',

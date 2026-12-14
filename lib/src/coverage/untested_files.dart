@@ -1,6 +1,5 @@
 part of 'coverage.dart';
 
-/// Discovers all Dart files in the specified directories for coverage.
 List<String> _discoverDartFilesForCoverage({
   required String cwd,
   required List<String> reportOn,
@@ -23,7 +22,6 @@ List<String> _discoverDartFilesForCoverage({
   }).toList();
 }
 
-/// Enhances an existing lcov file by adding uncovered files with 0% coverage.
 Future<void> _addUntestedFiles({
   required String lcovPath,
   required String cwd,
@@ -38,10 +36,7 @@ Future<void> _addUntestedFiles({
     excludeFromCoverage: excludeFromCoverage,
   );
 
-  // Parse existing lcov to find covered files
   final existingRecords = await Parser.parse(lcovPath);
-  // Every suffix of a covered path that starts at a separator, so a candidate
-  // file is matched with a single lookup.
   final coveredSuffixes = <String>{};
   for (final record in existingRecords) {
     final covered = record.file;
@@ -61,7 +56,6 @@ Future<void> _addUntestedFiles({
 
   if (uncoveredFiles.isEmpty) return;
 
-  // Append uncovered files to lcov
   final buffer = StringBuffer(await lcovFile.readAsString());
 
   for (final file in uncoveredFiles) {
@@ -73,8 +67,6 @@ Future<void> _addUntestedFiles({
   await lcovFile.writeAsString(buffer.toString());
 }
 
-/// The lcov record of a [file] no test reached, given its [lines], where
-/// every non-trivial line is marked as uncovered.
 String _untestedFileRecord(String file, List<String> lines) {
   final uncoveredLineNumbers = [
     for (final (index, line) in lines.indexed)
@@ -92,7 +84,6 @@ String _untestedFileRecord(String file, List<String> lines) {
   return record.toString();
 }
 
-/// Whether a [trimmedLine] of source counts towards coverage.
 bool _isCoverableLine(String trimmedLine) =>
     trimmedLine.isNotEmpty &&
     !_nonCoverableLinePrefixes.any(trimmedLine.startsWith);

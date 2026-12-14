@@ -15,13 +15,9 @@ class _MockVeryGoodCommandRunner extends Mock implements VeryGoodCommandRunner;
 void main() {
   group(ToolRunner, () {
     late VeryGoodCommandRunner commandRunner;
-    // The mason Logger the runner constructs inside the IOOverrides zone and
-    // passes to the builder. Captured here so tests can drive it directly.
     late Logger injectedLogger;
     late ToolRunner runner;
     late String originalCwd;
-    // A real directory used wherever a run is given a working directory (the
-    // runner switches the real cwd, which must exist).
     late Directory tempDir;
 
     setUp(() {
@@ -38,7 +34,6 @@ void main() {
       originalCwd = Directory.current.path;
       tempDir = Directory.systemTemp.createTempSync('vgmcp_test_');
       addTearDown(() {
-        // Always restore the cwd so a failure cannot leak into other tests.
         Directory.current = originalCwd;
         tempDir.deleteSync(recursive: true);
       });
@@ -146,11 +141,6 @@ void main() {
       test(
         'reports an error that is not an exception as a structured failure',
         () async {
-          // mason throws a StateError when a command prompts without a terminal
-          // attached (for instance to overwrite an existing file). It must be
-          // turned into the same JSON payload as any other failure instead of
-          // escaping to the MCP transport, which would answer with a raw stack
-          // trace.
           when(() => commandRunner.run(any()))
               .thenThrow(StateError('No terminal attached to stdout.'));
 
@@ -224,9 +214,6 @@ void main() {
           dirB.deleteSync(recursive: true);
         });
 
-        // For each run record (cwd at start, cwd after an async gap). With
-        // serialization the cwd is stable within a run; without it, a sibling
-        // run's Directory.current mutation would clobber it across the gap.
         final pairs = <List<String>>[];
         when(() => commandRunner.run(any())).thenAnswer((_) async {
           final before = Directory.current.path;
@@ -306,10 +293,6 @@ void main() {
       });
 
       test('includes what the injected in-zone logger writes', () async {
-        // The load-bearing invariant: a Logger constructed INSIDE the zone
-        // writes through the capture override. Driving the injected logger
-        // (not the dart:io globals) is what would fail if the Logger were
-        // built outside the zone.
         when(() => commandRunner.run(any())).thenAnswer((_) async {
           injectedLogger
             ..info('stdout via logger')
@@ -361,12 +344,6 @@ void main() {
     });
 
     group('timeout', () {
-      // Mimics the test command's SIGINT path: wait on
-      // `ProcessSignalOverrides.current?.sigintWatch` and return
-      // `ExitCode.success` when it fires. Unlike the real `flutter_tester`,
-      // the mock also has to tolerate `sigintWatch` being null (a run without
-      // a timeout doesn't open the override zone) and resolve as if the test
-      // suite had passed.
       Future<int> sigintResponsive() async {
         final sigintWatch = ProcessSignalOverrides.current?.sigintWatch;
         if (sigintWatch != null) await sigintWatch.first;
@@ -388,11 +365,6 @@ void main() {
       test(
         'synthesizes a SIGINT so the command tears down its subprocess',
         () async {
-          // The real test runner subscribes to
-          // `ProcessSignalOverrides.current?.sigintWatch` and cancels its
-          // subprocess subscription on SIGINT; the mock proves the same
-          // signal is delivered by waiting on that stream and completing
-          // only once it fires.
           var sigintObserved = false;
           when(() => commandRunner.run(any())).thenAnswer((_) async {
             final sigintWatch = ProcessSignalOverrides.current?.sigintWatch;
@@ -422,8 +394,6 @@ void main() {
       );
 
       test('reports a success when the command beats the budget', () async {
-        // A fast-finishing command inside the timeout flow must not be
-        // misclassified as a timeout. Only an elapsed budget flips the flag.
         when(() => commandRunner.run(any())).thenAnswer((_) async {
           await Future<void>.delayed(const Duration(milliseconds: 10));
           return ExitCode.success.code;
@@ -435,9 +405,6 @@ void main() {
       });
 
       test('lets a queued run start once the first one timed out', () async {
-        // The first run responds to the synthetic SIGINT; the second returns
-        // normally. The lock must release when the first times out,
-        // otherwise the second would never start.
         var callNumber = 0;
         when(() => commandRunner.run(any())).thenAnswer((_) {
           callNumber++;

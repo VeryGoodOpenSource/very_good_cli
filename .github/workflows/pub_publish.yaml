@@ -3,13 +3,13 @@ name: pub_publish
 on:
   push:
     tags:
-      - "v[0-9]+.[0-9]+.[0-9]+*" # tag pattern on pub.dev: 'v{{version}'
+      - "v[0-9]+.[0-9]+.[0-9]+*"
   workflow_dispatch:
 
 jobs:
   publish:
     permissions:
-      id-token: write # Required for authentication using OIDC
+      id-token: write
     runs-on: ubuntu-latest
     steps:
       - name: 📚 Git Checkout

@@ -70,9 +70,11 @@ Templates use Mason for code generation. Each template has a bundle, a `Template
 
 ### CLI Abstraction Layer (`lib/src/cli/`)
 
-- `DartCli`, `FlutterCli`, `GitCli` — wrappers around shell commands
+- `DartCli`, `FlutterCli`, `GitCli` — wrappers around shell commands. `pub get` times out after 120 seconds, because it hangs forever on a network without internet access
 - `ProcessOverrides` — zone-based dependency injection for mocking `Process.run` in tests
 - `TestCliRunner` — test execution logic with coverage collection
+- `TestOptimizer` (`lib/src/test_optimizer/`) — bundles a package's test files into one generated `test/.test_optimizer.dart`, so the runner starts one VM and compiles once instead of once per file. The bundle is written before the run and deleted after it, and `TestOptimization.resolveReport` maps results back to the files they came from
+- `VeryGoodConfig` (`lib/src/very_good_config/`) — reads `very_good.yaml`. Numeric options are stored as strings, like the values the argument parser yields
 
 ### Testing Patterns
 
@@ -83,6 +85,7 @@ Templates use Mason for code generation. Each template has a bundle, a `Template
 - Test tags in `dart_test.yaml`: `pull-request-only` for expensive CI-only tests
 - E2E tests in `e2e/` create real projects and run full workflows
 - Test optimizer brick in `bricks/test_optimizer/` generates optimized test entry points
+- Read a mocked getter such as `argResults.rest` into a variable before `verify()`: reading it inside makes mocktail verify the getter instead of the call
 
 ## Code Conventions
 
@@ -90,6 +93,7 @@ Templates use Mason for code generation. Each template has a bundle, a `Template
 - Dartdoc templates: `/// {@template name}...{@endtemplate}` / `/// {@macro name}`
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (used by release-please for automated versioning)
 - `lib/src/version.dart` is auto-generated — do not edit manually
+- Decisions that are not obvious from the code are recorded in `doc/adr/`, not in code comments
 
 ## Upgrading Flutter and Dart
 

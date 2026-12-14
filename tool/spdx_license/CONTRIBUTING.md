@@ -50,3 +50,9 @@ mason make spdx_license -o lib/src/pub_license/ --on-conflict=overwrite
 ```
 
 If the licenses prompt is left empty the brick will fetch the [SPDX list](https://github.com/spdx/license-list-data/tree/main/json/details). Otherwise, the user specified licenses will be used and no SPDX List will be fetched.
+
+If the `Mason make` step of the `spdx_license` workflow fails, regenerate the test files (from `tool/spdx_license`):
+
+```sh
+mason make spdx_license --licenses "[]" -o test --on-conflict overwrite
+```

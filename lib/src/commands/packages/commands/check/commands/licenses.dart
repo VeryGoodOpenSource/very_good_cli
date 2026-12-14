@@ -59,24 +59,10 @@ final Uri licenseDocumentationUri = Uri.parse(
   'https://cli.vgv.dev/docs/commands/check_licenses',
 );
 
-/// The detection threshold used by [detector.detectLicense].
-///
-/// This value is used to determine the confidence threshold for detecting
-/// licenses. The value should match the default value used by PANA.
-///
-/// See also:
-///
-/// * [PANA's default threshold value](https://github.com/dart-lang/pana/blob/b598d45051ba4e028e9021c2aeb9c04e4335de76/lib/src/license.dart#L48)
 const _defaultDetectionThreshold = 0.95;
 
-/// Defines a [Map] with dependencies as keys and their licenses as values.
-///
-/// If a dependency's license failed to be retrieved its license will be
-/// [SpdxLicense.$unknown].
 typedef _DependencyLicenseMap = Map<String, Set<String>>;
 
-/// Defines a [Map] with banned dependencies as keys and their banned licenses
-/// as values.
 typedef _BannedDependencyLicenseMap = Map<String, Set<String>>;
 
 /// Options for configuring the `very_good packages check licenses` command.
@@ -299,8 +285,6 @@ class PackagesCheckLicensesCommand({Logger? logger}) extends Command<int> {
     return ExitCode.success.code;
   }
 
-  /// Rejects combining allowed and forbidden licenses, and warns about any
-  /// license that is not a recognized SPDX identifier.
   void _validateLicenseOptions(PackagesCheckLicensesOptions options) {
     final PackagesCheckLicensesOptions(:allowedLicenses, :forbiddenLicenses) =
         options;
@@ -326,11 +310,6 @@ class PackagesCheckLicensesCommand({Logger? logger}) extends Command<int> {
     );
   }
 
-  /// The hosted dependencies in [pubspecLock] whose licenses should be
-  /// checked according to [options].
-  ///
-  /// When [targetDirectory] is part of a Pub workspace, dependency types are
-  /// resolved from the workspace instead of the [pubspecLock].
   List<PubspecLockPackage> _dependenciesToCheck(
     PubspecLock pubspecLock, {
     required Directory targetDirectory,
@@ -355,11 +334,6 @@ class PackagesCheckLicensesCommand({Logger? logger}) extends Command<int> {
         .toList();
   }
 
-  /// Retrieves the licenses of every dependency in [dependencies].
-  ///
-  /// Throws a [_LicenseRetrievalFailure] when a license fails to be retrieved,
-  /// unless [PackagesCheckLicensesOptions.ignoreRetrievalFailures] is set, in
-  /// which case the failure is logged and the license is reported as unknown.
   Future<_DependencyLicenseMap> _collectLicenses(
     List<PubspecLockPackage> dependencies, {
     required package_config.PackageConfig packageConfig,
@@ -393,19 +367,9 @@ class PackagesCheckLicensesCommand({Logger? logger}) extends Command<int> {
   }
 }
 
-/// Signals that the license of a dependency failed to be retrieved, carrying a
-/// human friendly [message] and the [exitCode] to return when not ignored.
 class _LicenseRetrievalFailure(final String message, final ExitCode exitCode)
     implements Exception;
 
-/// Retrieves the licenses of the package named [dependencyName] from its
-/// cached `LICENSE` file.
-///
-/// Returns an unknown license when the package has no `LICENSE` file, or when
-/// no license is detected in it.
-///
-/// Throws a [_LicenseRetrievalFailure] when the cached package cannot be found
-/// or its license fails to be detected.
 Future<Set<String>> _retrieveLicenses(
   String dependencyName, {
   required package_config.PackageConfig packageConfig,
@@ -452,15 +416,9 @@ Future<Set<String>> _retrieveLicenses(
       // ignore: invalid_use_of_visible_for_testing_member
       .map((match) => match.license.identifier)
       .toSet();
-  return {
-    ...rawLicense,
-    // If there are no matches, we add the unknown license
-    if (rawLicense.isEmpty) SpdxLicense.$unknown.value,
-  };
+  return {...rawLicense, if (rawLicense.isEmpty) SpdxLicense.$unknown.value};
 }
 
-/// The error message reported when the `pubspec.lock` file is missing from
-/// [targetDirectory].
 String _missingPubspecLockMessage(Directory targetDirectory) {
   final targetPath = targetDirectory.path;
   return PubspecWorkspace.declaresWorkspaceResolution(targetDirectory)
@@ -470,12 +428,6 @@ String _missingPubspecLockMessage(Directory targetDirectory) {
       : 'Could not find a $pubspecLockBasename in $targetPath';
 }
 
-/// Attempts to resolve the dependency types declared across the Pub workspace
-/// rooted at [directory].
-///
-/// If [directory] is not the root of a Pub workspace with members, `null` is
-/// returned and the caller falls back to the lock file classification. A
-/// present but unparseable root pubspec logs a warning via [logger] first.
 Map<String, PubspecDependencyType>? _tryResolveWorkspaceDependencies(
   Directory directory, {
   required Logger logger,
@@ -494,10 +446,6 @@ Map<String, PubspecDependencyType>? _tryResolveWorkspaceDependencies(
   }
 }
 
-/// Attempts to parse a [PubspecLock] file in the given [path].
-///
-/// If [pubspecLockFile] is not readable or fails to be parsed, `null` is
-/// returned.
 PubspecLock? _tryParsePubspecLock(File pubspecLockFile) {
   if (pubspecLockFile.existsSync()) {
     final content = pubspecLockFile.readAsStringSync();
@@ -509,11 +457,6 @@ PubspecLock? _tryParsePubspecLock(File pubspecLockFile) {
   return null;
 }
 
-/// Attempts to find a [package_config.PackageConfig] using
-/// [package_config.findPackageConfig].
-///
-/// If [package_config.findPackageConfig] fails to find a package config `null`
-/// is returned.
 Future<package_config.PackageConfig?> _tryFindPackageConfig(
   Directory directory,
 ) async {
@@ -526,13 +469,6 @@ Future<package_config.PackageConfig?> _tryFindPackageConfig(
   }
 }
 
-/// Verifies that all [licenses] are valid license inputs.
-///
-/// Valid license inputs are:
-/// - [SpdxLicense] values.
-///
-/// Returns a [List] of invalid licenses, if all licenses are valid the list
-/// will be empty.
 List<String> _invalidLicenses(List<String> licenses) {
   final invalidLicenses = <String>[];
   for (final license in licenses) {
@@ -545,10 +481,6 @@ List<String> _invalidLicenses(List<String> licenses) {
   return invalidLicenses;
 }
 
-/// Returns a [Map] of banned dependencies and their banned licenses.
-///
-/// The [Map] is lazily initialized, if no dependencies are banned `null` is
-/// returned.
 _BannedDependencyLicenseMap? _bannedDependencies({
   required _DependencyLicenseMap licenses,
   required bool Function(String license) isAllowed,
@@ -567,11 +499,6 @@ _BannedDependencyLicenseMap? _bannedDependencies({
   return bannedDependencies;
 }
 
-/// Returns the banned dependencies in [licenses] according to the allowed or
-/// forbidden licenses in [options].
-///
-/// Returns `null` when neither allowed nor forbidden licenses are specified,
-/// or when no dependency is banned.
 _BannedDependencyLicenseMap? _bannedDependenciesFor(
   _DependencyLicenseMap licenses,
   PackagesCheckLicensesOptions options,
@@ -594,11 +521,6 @@ _BannedDependencyLicenseMap? _bannedDependenciesFor(
   return null;
 }
 
-/// Composes a human friendly [String] to report the result of the retrieved
-/// licenses.
-///
-/// If [bannedDependencies] is provided those banned licenses will be
-/// highlighted in red.
 String _composeReport({
   required _DependencyLicenseMap licenses,
   required _BannedDependencyLicenseMap? bannedDependencies,
@@ -636,10 +558,6 @@ String _composeReport({
   return '''Retrieved $totalLicenseCount $licenseWord from ${licenses.length} $packageWord$suffix.$listing''';
 }
 
-/// Lists every license of every dependency in [licenses] using
-/// [reporterOutputFormat], one per line.
-///
-/// Returns an empty [String] when no [reporterOutputFormat] is given.
 String _composeLicenseListing(
   _DependencyLicenseMap licenses,
   ReporterOutputFormat? reporterOutputFormat,
@@ -703,7 +621,6 @@ extension on Iterable<Object> {
 }
 
 extension on List<String> {
-  /// The licenses that are not blank.
   List<String> get withoutBlanks =>
       where((license) => license.trim().isNotEmpty).toList();
 }

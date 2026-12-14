@@ -21,7 +21,6 @@ import 'package:very_good_cli/src/version.dart';
 final class VeryGoodMCPServer({
   required StreamChannel<String> channel,
 
-  /// Runs the commands of the tools. Defaults to a new [ToolRunner].
   ToolRunner? toolRunner,
 }) extends MCPServer with ToolsSupport {
   /// {@macro very_good_mcp_server}
@@ -52,8 +51,6 @@ final class VeryGoodMCPServer({
       PackagesCheckLicensesTool(runner),
     ];
     for (final tool in tools) {
-      // Each tool validates its own arguments, to report a mismatch with the
-      // same structured payload as every other failure.
       registerTool(tool.definition, tool.call, validateArguments: false);
     }
   }
