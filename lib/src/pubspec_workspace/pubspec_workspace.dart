@@ -24,6 +24,12 @@ const _overridableKeys = <String>{
 
 final _globCharacters = RegExp(r'[*?\[\]{}]');
 
+/// Lists the entities that match [glob] under the directory at [root].
+typedef ListGlob = List<FileSystemEntity> Function(Glob glob, String root);
+
+List<FileSystemEntity> _listGlob(Glob glob, String root) =>
+    glob.listSync(root: root);
+
 /// {@template PubspecWorkspaceParseException}
 /// Thrown when the `pubspec.yaml` of a [PubspecWorkspace] root exists but
 /// cannot be parsed.
@@ -344,14 +350,13 @@ Iterable<Directory> _expandMembers(
   String entry, {
   required bool isLiteral,
   required Logger logger,
+  required ListGlob listGlob,
 }) {
   List<FileSystemEntity> matches;
   try {
-    matches = Glob(entry).listSync(root: base.path);
-    // coverage:ignore-start
+    matches = listGlob(Glob(entry), base.path);
   } on FileSystemException {
     matches = const [];
-    // coverage:ignore-end
   }
 
   var directories = matches.whereType<Directory>().toList();

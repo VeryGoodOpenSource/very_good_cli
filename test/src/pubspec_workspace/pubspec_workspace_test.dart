@@ -1403,6 +1403,34 @@ resolution: none
       expect(WorkspaceDependencyCollector(logger: logger).classify(), isEmpty);
     });
 
+    test('treats a workspace entry that cannot be listed as matching no '
+        'directory', () {
+      final collector =
+          WorkspaceDependencyCollector(
+            logger: logger,
+            listGlob: (glob, root) =>
+                throw FileSystemException('Not a directory', root),
+          )..visit(
+            tempDirectory,
+            Pubspec(
+              'root',
+              dependencies: {'http': HostedDependency()},
+              workspace: ['blocked/*', 'app'],
+            ),
+          );
+
+      expect(
+        collector.classify(),
+        equals({'http': PubspecDependencyType.directMain}),
+      );
+      verify(
+        () => logger.warn(
+          '''No workspace member directory matched "app" (resolved from ${tempDirectory.path}).''',
+        ),
+      ).called(1);
+      verifyNoMoreInteractions(logger);
+    });
+
     test('visits each directory at most once', () {
       final pubspec = Pubspec(
         'root',
