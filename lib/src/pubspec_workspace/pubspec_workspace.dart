@@ -129,11 +129,21 @@ class const PubspecWorkspace._({
   ///
   /// It throws a [PubspecWorkspaceParseException] if a `pubspec.yaml` found on
   /// the way up cannot be parsed.
-  factory enclosing(Directory directory) {
+  ///
+  /// When [ceiling] is given, the search checks it but does not climb above
+  /// it, so tests do not depend on the directories above the system temporary
+  /// directory.
+  factory enclosing(
+    Directory directory, {
+    @visibleForTesting Directory? ceiling,
+  }) {
     File? closestPubspecFile;
     var current = Directory(path.normalize(path.absolute(directory.path)));
+    final ceilingPath = ceiling == null
+        ? null
+        : path.normalize(path.absolute(ceiling.path));
 
-    while (current.parent.path != current.path) {
+    while (current.path != ceilingPath && current.parent.path != current.path) {
       current = current.parent;
       final read = _readPubspec(current);
       if (read == null) continue;
