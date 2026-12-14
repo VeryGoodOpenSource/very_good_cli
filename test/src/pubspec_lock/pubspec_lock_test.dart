@@ -56,10 +56,125 @@ void main() {
         );
       });
 
+      test(
+        'throws a $PubspecLockParseException naming the entry that cannot be '
+        'parsed',
+        () {
+          expect(
+            () => PubspecLock.fromString(_unparseablePackagePubspecLockContent),
+            throwsA(
+              isA<PubspecLockParseException>().having(
+                (exception) => exception.message,
+                'message',
+                contains('broken'),
+              ),
+            ),
+          );
+        },
+      );
+
+      test('throws a $PubspecLockParseException on invalid YAML', () {
+        expect(
+          () => PubspecLock.fromString('packages: [unclosed'),
+          throwsA(isA<PubspecLockParseException>()),
+        );
+      });
+
+      test(
+        'throws a $PubspecLockParseException when packages is not a map',
+        () {
+          expect(
+            () => PubspecLock.fromString('packages: [1, 2]'),
+            throwsA(isA<PubspecLockParseException>()),
+          );
+        },
+      );
+
+      test('throws a $PubspecLockParseException when an entry has no name', () {
+        expect(
+          () => PubspecLock.fromString(_namelessPackagePubspecLockContent),
+          throwsA(isA<PubspecLockParseException>()),
+        );
+      });
+
+      test(
+        'throws a $PubspecLockParseException when an entry is not a map',
+        () {
+          expect(
+            () => PubspecLock.fromString(_nonMapPackagePubspecLockContent),
+            throwsA(isA<PubspecLockParseException>()),
+          );
+        },
+      );
+
+      test(
+        'throws a $PubspecLockParseException on an unknown dependency type',
+        () {
+          expect(
+            () => PubspecLock.fromString(_unknownDependencyPubspecLockContent),
+            throwsA(
+              isA<PubspecLockParseException>().having(
+                (exception) => exception.message,
+                'message',
+                contains('unknown dependency type'),
+              ),
+            ),
+          );
+        },
+      );
+
+      test(
+        'throws a $PubspecLockParseException when an entry has no source',
+        () {
+          expect(
+            () => PubspecLock.fromString(_sourcelessPackagePubspecLockContent),
+            throwsA(isA<PubspecLockParseException>()),
+          );
+        },
+      );
+
+      test('throws a $PubspecLockParseException when a hosted entry has no '
+          'description', () {
+        expect(
+          () => PubspecLock.fromString(
+            _hostedPackageWithoutDescriptionPubspecLockContent,
+          ),
+          throwsA(isA<PubspecLockParseException>()),
+        );
+      });
+
+      test(
+        'throws a $PubspecLockParseException when a hosted entry has no url',
+        () {
+          expect(
+            () => PubspecLock.fromString(
+              _hostedPackageWithoutUrlPubspecLockContent,
+            ),
+            throwsA(isA<PubspecLockParseException>()),
+          );
+        },
+      );
+
       test('returns empty PubspecLock when content has no packages entry', () {
         final pubspecLock = PubspecLock.fromString(_emptyPubspecLockContent);
         expect(pubspecLock.packages, isEmpty);
       });
+    });
+  });
+
+  group('$PubspecLockParseException', () {
+    test('toString includes the message when there is one', () {
+      expect(
+        const PubspecLockParseException(message: 'broken entry').toString(),
+        'PubspecLockParseException: broken entry',
+      );
+    });
+
+    test('toString omits the message when there is none', () {
+      expect(
+        const PubspecLockParseException().toString(),
+        'PubspecLockParseException',
+      );
     });
   });
 
@@ -150,6 +265,88 @@ packages:
     version: "3.1.2"
 sdks:
   dart: ">=3.10.0 <4.0.0"
+
+''';
+
+const _unparseablePackagePubspecLockContent = '''
+packages:
+  yaml:
+    dependency: transitive
+    description:
+      name: yaml
+      sha256: "75769501ea3489fca56601ff33454fe45507ea3bfb014161abc3b43ae25989d5"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.1.2"
+  broken:
+    description:
+      name: broken
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.0"
+sdks:
+  dart: ">=3.10.0 <4.0.0"
+
+''';
+
+const _namelessPackagePubspecLockContent = '''
+packages:
+  1:
+    dependency: transitive
+    description:
+      name: yaml
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.1.2"
+
+''';
+
+const _nonMapPackagePubspecLockContent = '''
+packages:
+  yaml: transitive
+
+''';
+
+const _unknownDependencyPubspecLockContent = '''
+packages:
+  yaml:
+    dependency: "direct mystery"
+    description:
+      name: yaml
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.1.2"
+
+''';
+
+const _sourcelessPackagePubspecLockContent = '''
+packages:
+  yaml:
+    dependency: transitive
+    description:
+      name: yaml
+      url: "https://pub.dev"
+    version: "3.1.2"
+
+''';
+
+const _hostedPackageWithoutDescriptionPubspecLockContent = '''
+packages:
+  yaml:
+    dependency: transitive
+    source: hosted
+    version: "3.1.2"
+
+''';
+
+const _hostedPackageWithoutUrlPubspecLockContent = '''
+packages:
+  yaml:
+    dependency: transitive
+    description:
+      name: yaml
+    source: hosted
+    version: "3.1.2"
 
 ''';
 
