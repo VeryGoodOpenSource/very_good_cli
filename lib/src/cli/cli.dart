@@ -40,18 +40,7 @@ typedef RunProcess = Future<ProcessResult> Function(
   bool runInShell,
 });
 
-/// Type definition for [Process.start].
-typedef StartProcess = Future<Process> Function(
-  String executable,
-  List<String> arguments, {
-  String? workingDirectory,
-  Map<String, String>? environment,
-  bool includeParentEnvironment,
-  bool runInShell,
-  ProcessStartMode mode,
-});
-
-/// This class facilitates overriding [Process.run] and [Process.start].
+/// This class facilitates overriding [Process.run].
 /// It should be extended by another class in client code with overrides
 /// that construct a custom implementation.
 @visibleForTesting
@@ -72,36 +61,21 @@ abstract class ProcessOverrides {
   }
 
   /// Runs [body] in a fresh [Zone] using the provided overrides.
-  static R runZoned<R>(
-    R Function() body, {
-    RunProcess? runProcess,
-    StartProcess? startProcess,
-  }) {
-    final overrides = _ProcessOverridesScope(runProcess, startProcess);
+  static R runZoned<R>(R Function() body, {RunProcess? runProcess}) {
+    final overrides = _ProcessOverridesScope(runProcess);
     return _asyncRunZoned(body, zoneValues: {_token: overrides});
   }
 
-  /// The method used to run a [Process] to completion.
+  /// The method used to run a [Process].
   RunProcess get runProcess => Process.run;
-
-  /// The method used to start a [Process].
-  StartProcess get startProcess => Process.start;
 }
 
-class _ProcessOverridesScope(
-  final RunProcess? _runProcess,
-  final StartProcess? _startProcess,
-) extends ProcessOverrides {
+class _ProcessOverridesScope(final RunProcess? _runProcess)
+    extends ProcessOverrides {
   final ProcessOverrides? _previous = ProcessOverrides.current;
-
   @override
   RunProcess get runProcess {
     return _runProcess ?? _previous?.runProcess ?? super.runProcess;
-  }
-
-  @override
-  StartProcess get startProcess {
-    return _startProcess ?? _previous?.startProcess ?? super.startProcess;
   }
 }
 
