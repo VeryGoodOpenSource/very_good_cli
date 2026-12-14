@@ -39,7 +39,8 @@ enum PubspecDependencyType._(final String value, final String optionName) {
   directOverridden._('direct overridden', 'direct-overridden');
 
   factory parse(String value) {
-    if (_valueMap.containsKey(value)) return _valueMap[value]!;
+    final type = tryParse(value);
+    if (type != null) return type;
 
     throw ArgumentError.value(
       value,
@@ -47,6 +48,11 @@ enum PubspecDependencyType._(final String value, final String optionName) {
       'Invalid PubspecDependencyType value.',
     );
   }
+
+  /// Parses a [PubspecDependencyType] from its `pubspec.lock` textual form.
+  ///
+  /// Returns `null` if [value] is not a valid dependency type.
+  static PubspecDependencyType? tryParse(String value) => _valueMap[value];
 
   static final Map<String, PubspecDependencyType> _valueMap = {
     for (final type in PubspecDependencyType.values) type.value: type,
