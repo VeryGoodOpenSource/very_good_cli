@@ -12,8 +12,6 @@ void main() {
   group(CreateTool, () {
     late MockToolRunner runner;
     late CreateTool tool;
-    // Stands in for the directory the server was started in, so the tests
-    // control what already exists where a project would be generated.
     late Directory startDirectory;
 
     setUp(() {
@@ -157,8 +155,6 @@ void main() {
     });
 
     group('when the project folder already exists', () {
-      /// Creates `<startDirectory>/[relativePath]` holding one file, as a
-      /// previously generated project would.
       Directory existingProject(String relativePath) {
         final directory = Directory(
           path.join(startDirectory.path, relativePath),
@@ -244,8 +240,6 @@ void main() {
 
       test('does not resolve a relative output_directory against the current '
           'directory', () async {
-        // Another run may have switched the process working directory; the
-        // check must follow the directory the server was started in.
         final elsewhere = Directory.systemTemp.createTempSync('vgmcp_cwd_');
         final originalCwd = Directory.current;
         addTearDown(() {

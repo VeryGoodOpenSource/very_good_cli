@@ -16,7 +16,6 @@ typedef ServerFactory = MCPServer Function({
 /// Factory function to create a [StreamChannel] from input and output streams.
 typedef ChannelFactory = StreamChannel<String> Function();
 
-// Private default implementation for the channel factory
 StreamChannel<String> _defaultChannelFactory() {
   return stdioChannel(input: stdin, output: stdout);
 }

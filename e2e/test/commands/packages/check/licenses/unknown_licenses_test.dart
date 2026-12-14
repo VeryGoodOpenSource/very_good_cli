@@ -6,12 +6,6 @@ import 'package:test/test.dart';
 
 import '../../../../../helpers/helpers.dart';
 
-/// Objectives:
-///
-/// * Generate a new Dart project using (`dart create`)
-/// * Add dependencies to `pubspec.yaml` with an unknown license
-/// * Run `very_good packages check licenses` and expect it to
-///   report 1 unknown license
 void main() {
   test(
     'packages check licenses (unknown license)',

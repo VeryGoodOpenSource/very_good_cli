@@ -8,6 +8,10 @@ part of 'pubspec_workspace.dart';
 class WorkspaceDependencyCollector({
   /// Receives a warning for every skipped workspace member.
   required final Logger logger,
+
+  /// Lists the entities that match a `workspace:` entry under the directory
+  /// that declares it.
+  @visibleForTesting final ListGlob listGlob = _listGlob,
 }) {
   /// Creates a collector that reports skipped members to [logger].
   this;
@@ -32,7 +36,6 @@ class WorkspaceDependencyCollector({
     }
   }
 
-  /// Visits every member directory matched by a single `workspace:` [entry].
   void _visitEntry(Directory directory, String entry) {
     final isLiteral = !_globCharacters.hasMatch(entry);
     final memberDirectories = _expandMembers(
@@ -40,6 +43,7 @@ class WorkspaceDependencyCollector({
       entry,
       isLiteral: isLiteral,
       logger: logger,
+      listGlob: listGlob,
     );
     for (final memberDirectory in memberDirectories) {
       final memberPubspec = _parseMember(memberDirectory, isLiteral: isLiteral);
@@ -47,14 +51,6 @@ class WorkspaceDependencyCollector({
     }
   }
 
-  /// Parses the member pubspec at [memberDirectory], warning when it is
-  /// skipped.
-  ///
-  /// Glob-matched directories without a pubspec.yaml are skipped silently, so
-  /// a common `packages/*` workspace does not warn for documentation or
-  /// fixture folders sitting next to packages. Literal entries, and
-  /// glob-matched directories whose pubspec.yaml is present but unparseable,
-  /// keep the warning so real misconfigurations are still surfaced.
   Pubspec? _parseMember(Directory memberDirectory, {required bool isLiteral}) {
     final memberPubspec = _tryParsePubspecWithOverrides(memberDirectory);
     final memberPubspecFile = File(

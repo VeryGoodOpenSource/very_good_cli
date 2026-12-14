@@ -48,11 +48,6 @@ jobs:
         run: dart pub get
 
       - name: 🧱 Mason make
-        # If this step fails, you may need to run the following command (from tool/spdx_license):
-        # ```sh
-        # mason make spdx_license --licenses "[]" -o test --on-conflict overwrite
-        # ```
-        # This will build the brick and generate the latest files for testing.
         run: |
           dart pub global activate mason_cli
           mason get

@@ -7,12 +7,6 @@ import 'package:test/test.dart';
 
 import '../../../../../helpers/helpers.dart';
 
-/// Objectives:
-///
-/// * Generate a new Dart project using (`dart create`)
-/// * Add dependencies to `pubspec.yaml` with an MIT license
-/// * Run `very_good packages check licenses --forbidden="MIT"` and expect
-/// failure
 void main() {
   test(
     'packages check licenses --forbidden="MIT"',

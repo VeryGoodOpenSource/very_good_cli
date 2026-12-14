@@ -1,19 +1,10 @@
-/// {@template dart_identifier_generator}
-/// A class that generates valid Dart identifiers.
-///
-/// See also:
-///
-/// * Section 17.37 from [Dart Language Specification](https://dart.dev/guides/language/specifications/DartLangSpec-v2.10.pdf)
-/// {@endtemplate}
 class DartIdentifierGenerator {
-  /// {@macro dart_identifier_generator}
   new([this._chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'])
     : _nextId = [0];
 
   final String _chars;
   final List<int> _nextId;
 
-  /// Generate the next short identifier.
   String next() {
     final r = <String>['_', for (final char in _nextId) _chars[char]];
     _increment();

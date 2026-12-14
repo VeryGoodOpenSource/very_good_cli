@@ -15,7 +15,6 @@ void main() {
     late Stream<Map<String, Object?>> responses;
     var nextId = 0;
 
-    /// Sends a JSON-RPC request to the server and returns its response.
     Future<Map<String, Object?>> send(
       String method, [
       Map<String, Object?> params = const {},

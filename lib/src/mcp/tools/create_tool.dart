@@ -17,10 +17,6 @@ class CreateTool(super.runner) extends VeryGoodTool {
   /// The tool's name.
   static const name = 'create';
 
-  /// The `create` subcommands that define the `--workspace` flag.
-  ///
-  /// `docs_site` is intentionally excluded because it does not mix in the
-  /// `Workspace` mixin and therefore rejects the flag.
   static const _workspaceSubcommands = {
     'app_ui_package',
     'flame_game',
@@ -139,11 +135,6 @@ class CreateTool(super.runner) extends VeryGoodTool {
     final projectName = arguments['name']! as String;
     final outputDirectory = arguments['output_directory'] as String?;
 
-    // Refused up front rather than left to mason: on a file that already
-    // exists with different content mason prompts whether to overwrite it,
-    // and the server has no terminal to answer from. A relative
-    // `output_directory` resolves against the directory the server was
-    // started in, like the `-o` option of the command it becomes.
     final projectDirectory = Directory(
       path.join(runner.startDirectory, outputDirectory ?? '', projectName),
     );
@@ -176,7 +167,6 @@ class CreateTool(super.runner) extends VeryGoodTool {
     );
   }
 
-  /// Whether [directory] exists and holds at least one entry.
   static bool _isNotEmpty(Directory directory) =>
       directory.existsSync() && directory.listSync().isNotEmpty;
 }

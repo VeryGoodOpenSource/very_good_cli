@@ -60,9 +60,6 @@ sealed class const CoverageReport({
   /// The coverage settings of the test run.
   required final CoverageOptions options,
 }) {
-  /// {@macro coverage_report}
-  this;
-
   /// The lcov file the report is kept in.
   File get lcovFile => File(p.join(packageRoot, 'coverage', 'lcov.info'));
 
@@ -126,10 +123,8 @@ sealed class const CoverageReport({
     }
   }
 
-  /// Whether the test runner left the coverage it collected behind.
   bool get _collected;
 
-  /// Leaves the coverage the test runner collected in [lcovFile].
   Future<void> _writeLcov();
 
   Future<void> _check({required void Function(String)? stdout}) async {
@@ -152,8 +147,6 @@ sealed class const CoverageReport({
       );
     }
 
-    // When coverage passes but is below 100%,
-    // show uncovered lines as informational output.
     if (options.showUncovered && uncoveredLines.isNotEmpty) {
       stdout?.call('${formatUncoveredLines(uncoveredLines)}\n');
     }
