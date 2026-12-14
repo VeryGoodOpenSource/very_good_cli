@@ -65,9 +65,11 @@ sealed class const CoverageReport({
 
   /// The arguments that make the test runner collect coverage, which are
   /// empty when coverage is not collected.
-  List<String> get collectArguments => [if (options.collect) _collectArgument];
+  List<String> get collectArguments => [
+    if (options.collect) ..._collectArguments,
+  ];
 
-  String get _collectArgument;
+  List<String> get _collectArguments;
 
   /// Deletes the report of a previous run, when coverage is collected.
   Future<void> clean() async {
@@ -162,8 +164,10 @@ final class const FlutterCoverageReport({
   /// {@macro flutter_coverage_report}
   this;
 
+  // Coverage is read from each test's VM service, so the debugging service
+  // that `flutter test` starts for every test file isn't needed.
   @override
-  String get _collectArgument => '--coverage';
+  List<String> get _collectArguments => const ['--coverage', '--no-dds'];
 
   @override
   bool get _collected => lcovFile.existsSync();
@@ -184,7 +188,7 @@ final class const DartCoverageReport({
   this;
 
   @override
-  String get _collectArgument => '--coverage=coverage';
+  List<String> get _collectArguments => const ['--coverage=coverage'];
 
   Directory get _coverageDirectory =>
       Directory(p.join(packageRoot, 'coverage'));
