@@ -216,7 +216,7 @@ final int _lineLength = () {
 
 const _clearLine = '\u001B[2K\r';
 
-extension _TestEvent on TestEvent {
+extension on TestEvent {
   bool shouldCancelTimer() {
     final event = this;
     if (event is MessageTestEvent) return true;

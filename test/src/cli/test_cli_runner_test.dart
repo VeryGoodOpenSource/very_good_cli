@@ -1534,7 +1534,7 @@ lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments
             contains('All tests passed!'),
           ]),
         );
-        expect(testRunnerArgs, equals(['--coverage']));
+        expect(testRunnerArgs, equals(['--coverage', '--no-dds']));
       });
 
       test('runs flutter tests w/coverage', () async {
@@ -1720,7 +1720,7 @@ lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments
             contains('All tests passed!'),
           ]),
         );
-        expect(testRunnerArgs, equals(['--coverage']));
+        expect(testRunnerArgs, equals(['--coverage', '--no-dds']));
       });
 
       test('runs tests w/coverage + min-coverage 100 (fail)', () async {
@@ -1767,7 +1767,7 @@ lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments
           ]),
         );
         expect(stderrLogs, isEmpty);
-        expect(testRunnerArgs, equals(['--coverage']));
+        expect(testRunnerArgs, equals(['--coverage', '--no-dds']));
       });
 
       group('when the test runner left no coverage behind', () {
@@ -1922,7 +1922,7 @@ lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments
             ]),
           );
           expect(stderrLogs, isEmpty);
-          expect(testRunnerArgs, equals(['--coverage']));
+          expect(testRunnerArgs, equals(['--coverage', '--no-dds']));
         },
       );
 
@@ -1982,7 +1982,10 @@ lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments
             contains('All tests passed!'),
           ]),
         );
-        expect(testRunnerArgs, equals(['--coverage', '--coverage']));
+        expect(
+          testRunnerArgs,
+          equals(['--coverage', '--no-dds', '--coverage', '--no-dds']),
+        );
       });
 
       test('runs tests w/coverage + min-coverage 100 + recursive (fail)', () async {
@@ -2048,7 +2051,10 @@ lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments
           ]),
         );
         expect(stderrLogs, isEmpty);
-        expect(testRunnerArgs, equals(['--coverage', '--coverage']));
+        expect(
+          testRunnerArgs,
+          equals(['--coverage', '--no-dds', '--coverage', '--no-dds']),
+        );
       });
 
       test('passes shard vars to the generator', () async {
@@ -2813,7 +2819,7 @@ lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments
               contains('All tests passed!'),
             ]),
           );
-          expect(testRunnerArgs, equals(['--coverage']));
+          expect(testRunnerArgs, equals(['--coverage', '--no-dds']));
         });
 
         test(
@@ -2889,7 +2895,7 @@ lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments
             ),
             completion(equals([ExitCode.success.code])),
           );
-          expect(testRunnerArgs, equals(['--coverage']));
+          expect(testRunnerArgs, equals(['--coverage', '--no-dds']));
         });
 
         test(

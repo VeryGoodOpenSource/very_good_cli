@@ -227,8 +227,33 @@ workspace: []
 ''');
 
         expect(
-          () => PubspecWorkspace.enclosing(directory),
+          () => PubspecWorkspace.enclosing(directory, ceiling: tempDirectory),
           throwsA(isA<PubspecWorkspaceNotFoundException>()),
+        );
+      });
+
+      test('does not climb above the ceiling', () {
+        writePubspec(tempDirectory, '.', '''
+name: workspace_root
+environment:
+  sdk: ^3.11.0
+workspace:
+  - inner/pkg
+''');
+        final inner = Directory(path.join(tempDirectory.path, 'inner'));
+
+        expect(
+          () => PubspecWorkspace.enclosing(
+            Directory(path.join(inner.path, 'pkg')),
+            ceiling: inner,
+          ),
+          throwsA(
+            isA<PubspecWorkspaceNotFoundException>().having(
+              (e) => e.pubspecFile,
+              'pubspecFile',
+              isNull,
+            ),
+          ),
         );
       });
 
@@ -294,6 +319,7 @@ environment:
         expect(
           () => PubspecWorkspace.enclosing(
             Directory(path.join(tempDirectory.path, 'pkg')),
+            ceiling: tempDirectory,
           ),
           throwsA(
             isA<PubspecWorkspaceNotFoundException>().having(
@@ -1375,6 +1401,34 @@ resolution: none
 
     test('classify returns an empty map before any visit', () {
       expect(WorkspaceDependencyCollector(logger: logger).classify(), isEmpty);
+    });
+
+    test('treats a workspace entry that cannot be listed as matching no '
+        'directory', () {
+      final collector =
+          WorkspaceDependencyCollector(
+            logger: logger,
+            listGlob: (glob, root) =>
+                throw FileSystemException('Not a directory', root),
+          )..visit(
+            tempDirectory,
+            Pubspec(
+              'root',
+              dependencies: {'http': HostedDependency()},
+              workspace: ['blocked/*', 'app'],
+            ),
+          );
+
+      expect(
+        collector.classify(),
+        equals({'http': PubspecDependencyType.directMain}),
+      );
+      verify(
+        () => logger.warn(
+          '''No workspace member directory matched "app" (resolved from ${tempDirectory.path}).''',
+        ),
+      ).called(1);
+      verifyNoMoreInteractions(logger);
     });
 
     test('visits each directory at most once', () {
