@@ -2041,9 +2041,7 @@ lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments
         expect(
           stdoutLogs,
           unorderedEquals([
-            '''
-Running "flutter test" in . ...
-''',
+            'Running "flutter test" in . ...\n',
             contains('All tests passed!'),
             '''Running "flutter test" in $relativePathPrefix$nestedRelativePath ...\n''',
             contains('All tests passed!'),
