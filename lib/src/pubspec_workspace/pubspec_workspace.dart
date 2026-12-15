@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:checked_yaml/checked_yaml.dart';
 import 'package:glob/glob.dart';
 import 'package:glob/list_local_fs.dart';
+import 'package:json_annotation/json_annotation.dart';
 import 'package:mason_logger/mason_logger.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as path;
@@ -321,6 +323,9 @@ Pubspec? _tryParsePubspecWithOverrides(Directory directory) {
   try {
     final pubspecYaml = loadYaml(pubspecFile.readAsStringSync());
     if (pubspecYaml is! Map) return tryParsePubspec(pubspecFile);
+    if (pubspecYaml.keys.any((key) => key is! String)) {
+      return tryParsePubspec(pubspecFile);
+    }
 
     final overridesYaml = loadYaml(overridesFile.readAsStringSync());
 
@@ -337,10 +342,13 @@ Pubspec? _tryParsePubspecWithOverrides(Directory directory) {
     }
 
     return Pubspec.fromJson(merged, lenient: true);
-    // Tolerate any malformed pubspec / overrides by falling back to the
-    // pubspec.yaml alone instead of treating the whole package as broken.
-    // ignore: avoid_catches_without_on_clauses
-  } catch (_) {
+    // Malformed input falls back to the pubspec.yaml alone instead of treating
+    // the whole package as broken. Anything else is a bug of ours and surfaces.
+  } on YamlException {
+    return tryParsePubspec(pubspecFile);
+  } on ParsedYamlException {
+    return tryParsePubspec(pubspecFile);
+  } on CheckedFromJsonException {
     return tryParsePubspec(pubspecFile);
   }
 }

@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:checked_yaml/checked_yaml.dart';
+import 'package:json_annotation/json_annotation.dart';
 import 'package:pubspec_parse/pubspec_parse.dart';
+import 'package:yaml/yaml.dart';
 
 export 'package:pubspec_parse/pubspec_parse.dart';
 
@@ -61,15 +64,27 @@ enum PubspecDependencyType._(final String value, final String optionName) {
 
 /// Tolerantly parses a [Pubspec] from [pubspecFile].
 ///
-/// Returns `null` when the file does not exist or cannot be parsed. Parsing is
-/// lenient so valid-but-unmodeled keys (e.g. a `flutter:` block) do not throw.
+/// Returns `null` when the file does not exist, or when the input itself is
+/// malformed: invalid YAML, a document that is not a map, or a shape the model
+/// does not accept. Parsing is lenient so valid-but-unmodeled keys (e.g. a
+/// `flutter:` block) do not throw. Any other failure is a bug of ours and is
+/// left to the caller.
 Pubspec? tryParsePubspec(File pubspecFile) {
   if (!pubspecFile.existsSync()) return null;
+  final contents = pubspecFile.readAsStringSync();
   try {
-    return Pubspec.parse(pubspecFile.readAsStringSync(), lenient: true);
-    // Tolerate any malformed pubspec by returning null instead of throwing.
-    // ignore: avoid_catches_without_on_clauses
-  } catch (_) {
+    // Malformed input is checked here, so the model's own casts cannot throw a
+    // TypeError: a document that is not a map, or one whose keys are not
+    // strings, is not a pubspec.
+    final yaml = loadYaml(contents);
+    if (yaml is! Map) return null;
+    if (yaml.keys.any((key) => key is! String)) return null;
+    return Pubspec.parse(contents, lenient: true);
+  } on YamlException {
+    return null;
+  } on ParsedYamlException {
+    return null;
+  } on CheckedFromJsonException {
     return null;
   }
 }

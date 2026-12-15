@@ -84,6 +84,35 @@ void main() {
       expect(tryParsePubspec(file), isNull);
     });
 
+    test('returns null when the document is not a map', () {
+      final file = pubspecFile('- one\n- two\n');
+
+      expect(tryParsePubspec(file), isNull);
+    });
+
+    test('returns null when a top-level key is not a string', () {
+      final file = pubspecFile('1: value\nname: example\n');
+
+      expect(tryParsePubspec(file), isNull);
+    });
+
+    test('returns null when a field has the wrong type', () {
+      final file = pubspecFile('name: 1\nenvironment:\n  sdk: ^3.11.0\n');
+
+      expect(tryParsePubspec(file), isNull);
+    });
+
+    test('lets a failure that is not malformed input surface', () {
+      // A file we cannot read is our problem, not the pubspec's: it has to
+      // reach the caller instead of being reported as "no pubspec".
+      final file = pubspecFile('name: example\n');
+      final chmod = Process.runSync('chmod', ['000', file.path]);
+      addTearDown(() => Process.runSync('chmod', ['644', file.path]));
+
+      expect(chmod.exitCode, equals(0));
+      expect(() => tryParsePubspec(file), throwsA(isA<FileSystemException>()));
+    }, skip: Platform.isWindows ? 'chmod does not apply on Windows' : null);
+
     test('parses a valid pubspec', () {
       final file = pubspecFile('''
 name: example
