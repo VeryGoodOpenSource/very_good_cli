@@ -166,11 +166,17 @@ class _TestEventReporter({
   }
 
   ({String path, String name}) _resolveReport(int testID) {
-    final test = _tests[testID]!;
-    final suite = _suites[test.suiteID]!;
+    final test = _tests[testID];
+    final suitePath = test == null ? null : _suites[test.suiteID]?.path;
+    if (test == null || suitePath == null) {
+      return (
+        path: p.join(cwd, 'test'),
+        name: test?.name ?? 'Unknown test (id: $testID)',
+      );
+    }
 
     return optimization.resolveReport(
-      suitePath: suite.path!,
+      suitePath: suitePath,
       testName: test.name,
       groupName: _topGroupName(test, _groups),
     );
