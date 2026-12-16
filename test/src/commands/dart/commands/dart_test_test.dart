@@ -36,6 +36,7 @@ const expectedTestUsage = [
       '\n'
       '    --package-concurrency                    The number of packages tested at the same time, with --workspace or --recursive.\n'
       '                                             (defaults to "1")\n'
+      '    --ignore                                 Exclude packages from testing, with --workspace or --recursive.\n'
       '    --[no-]optimization                      Whether to apply optimizations for test performance.\n'
       '                                             Automatically disabled when --platform is specified.\n'
       '                                             Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.\n'
@@ -72,6 +73,7 @@ abstract class DartTestCommandCall {
     String cwd = '.',
     bool recursive = false,
     bool workspace = false,
+    Set<String> ignore = const {},
     bool checkIgnore = true,
     bool showUncovered = false,
     bool collectCoverage = false,
@@ -110,6 +112,7 @@ void main() {
     setUpAll(() {
       registerFallbackValue(CoverageCollectionMode.imports);
       registerFallbackValue(TestReporter.compact);
+      registerFallbackValue(<String>{});
     });
 
     setUp(() {
@@ -127,6 +130,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           checkIgnore: any(named: 'checkIgnore'),
           showUncovered: any(named: 'showUncovered'),
           collectCoverage: any(named: 'collectCoverage'),
@@ -153,6 +157,7 @@ void main() {
       when<dynamic>(() => argResults['recursive']).thenReturn(false);
       when<dynamic>(() => argResults['workspace']).thenReturn(false);
       when<dynamic>(() => argResults['package-concurrency']).thenReturn('1');
+      when<dynamic>(() => argResults['ignore']).thenReturn(<String>[]);
       when<dynamic>(() => argResults['coverage']).thenReturn(false);
       when<dynamic>(() => argResults['check-ignore']).thenReturn(true);
       when<dynamic>(() => argResults['show-uncovered']).thenReturn(false);
@@ -255,6 +260,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           checkIgnore: any(named: 'checkIgnore'),
           showUncovered: any(named: 'showUncovered'),
           collectCoverage: any(named: 'collectCoverage'),
@@ -282,6 +288,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -350,6 +357,36 @@ void main() {
           packageConcurrency: any(named: 'packageConcurrency'),
           bundleCount: any(named: 'bundleCount'),
           reporter: TestReporter.failuresOnly,
+          optimizePerformance: true,
+          arguments: defaultArguments,
+          logger: logger,
+          stdout: logger.write,
+          stderr: logger.err,
+        ),
+      ).called(1);
+    });
+
+    test('exits with usage code for --ignore alone', () async {
+      when<dynamic>(() => argResults['ignore']).thenReturn(['first']);
+      final result = await testCommand.run();
+      expect(result, equals(ExitCode.usage.code));
+      verify(() => logger.err('--ignore needs --recursive or --workspace.'))
+          .called(1);
+    });
+
+    test('passes --ignore', () async {
+      when<dynamic>(() => argResults['workspace']).thenReturn(true);
+      when<dynamic>(() => argResults['ignore'])
+          .thenReturn(['first', 'packages/second']);
+      final result = await testCommand.run();
+      expect(result, equals(ExitCode.success.code));
+      verify(
+        () => dartTest(
+          reporter: any(named: 'reporter'),
+          packageConcurrency: any(named: 'packageConcurrency'),
+          bundleCount: any(named: 'bundleCount'),
+          workspace: true,
+          ignore: {'first', 'packages/second'},
           optimizePerformance: true,
           arguments: defaultArguments,
           logger: logger,
@@ -757,6 +794,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -811,6 +849,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -847,6 +886,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -941,6 +981,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -983,6 +1024,7 @@ void main() {
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
+            ignore: any(named: 'ignore'),
             collectCoverage: any(named: 'collectCoverage'),
             optimizePerformance: any(named: 'optimizePerformance'),
             excludeOptimization: any(named: 'excludeOptimization'),

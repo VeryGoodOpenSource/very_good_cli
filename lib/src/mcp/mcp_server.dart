@@ -198,6 +198,14 @@ If is omitted, then core will be selected.
                   'in its own working directory and a path is only meaningful '
                   'within one of them.',
             ),
+            'ignore': StringSchema(
+              description:
+                  'Comma-separated packages to leave out of a recursive run, '
+                  'as directory names or globs of the package path relative '
+                  'to "directory". Example: "example,packages/legacy_*". '
+                  'Packages inside an ignored directory are left out too. '
+                  'Requires "recursive".',
+            ),
             'optimization': BooleanSchema(
               description: '''
 Whether to apply optimizations for test performance.
@@ -406,6 +414,11 @@ Only one value can be selected.
       'test',
       ..._flag(args, 'coverage', '--coverage'),
       ..._flag(args, 'recursive', '-r'),
+      for (final package
+          in (args['ignore'] as String?)?.split(',') ?? const <String>[]) ...[
+        '--ignore',
+        package.trim(),
+      ],
       if (args['optimization'] == false) '--no-optimization',
       ..._option(args, 'concurrency', '-j'),
       ..._option(args, 'tags', '-t'),

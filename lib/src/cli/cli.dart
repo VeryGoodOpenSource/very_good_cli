@@ -205,6 +205,11 @@ bool _isPubspec(FileSystemEntity entity) {
   return p.basename(entity.path) == 'pubspec.yaml';
 }
 
+/// Whether [pubspec] sits in one of the [_ignoredDirectories] below [cwd].
+bool _isInIgnoredDirectory(FileSystemEntity pubspec, {required String cwd}) => p
+    .split(p.relative(pubspec.parent.path, from: cwd))
+    .any(_ignoredDirectories.contains);
+
 extension on Set<String> {
   bool excludes(FileSystemEntity entity) {
     final segments = p.split(entity.path).toSet();
@@ -218,5 +223,20 @@ extension on Set<String> {
     }
 
     return false;
+  }
+
+  /// Whether [package], a directory relative to the run's root, or a
+  /// directory that contains it matches one of these values, by name or as a
+  /// glob.
+  bool ignoresPackage(String package) {
+    final segments = p.split(package);
+    final directories = [
+      for (var i = 1; i <= segments.length; i++) p.joinAll(segments.take(i)),
+    ];
+    return any((value) {
+      if (value.isEmpty) return false;
+      final glob = Glob(value);
+      return segments.contains(value) || directories.any(glob.matches);
+    });
   }
 }

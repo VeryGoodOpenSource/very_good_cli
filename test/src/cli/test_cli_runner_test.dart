@@ -85,10 +85,12 @@ void main() {
         bool workspace = false,
         List<String> rest = const [],
         String packageConcurrency = '1',
+        Set<String> ignore = const {},
       }) => TestCLIRunner.validateTarget(
         targetPath: targetDirectory.path,
         recursive: recursive,
         workspace: workspace,
+        ignore: ignore,
         rest: rest,
         rawPackageConcurrency: packageConcurrency,
         testType: TestRunType.dart,
@@ -100,6 +102,14 @@ void main() {
 
         expect(validateTarget(), isNull);
         verifyNever(() => logger.err(any()));
+      });
+
+      test('rejects --ignore without --recursive or --workspace', () {
+        File(p.join(targetDirectory.path, 'pubspec.yaml')).createSync();
+
+        expect(validateTarget(ignore: {'a'}), equals(ExitCode.usage.code));
+        verify(() => logger.err('--ignore needs --recursive or --workspace.'))
+            .called(1);
       });
 
       test('lets a recursive run go without a pubspec', () {
@@ -220,6 +230,18 @@ void main() {
         verify(
           () => logger.err('Expected coverage >= 80.00% but actual is 50.00%.'),
         ).called(1);
+      });
+
+      test('reports an --ignore that leaves out every package', () async {
+        await expectLater(
+          TestCLIRunner.exitCodeOf(
+            () => throw AllPackagesIgnored(),
+            logger: logger,
+          ),
+          completion(equals(ExitCode.usage.code)),
+        );
+        verify(() => logger.err('--ignore leaves out every package.'))
+            .called(1);
       });
 
       test('lists the uncovered lines only when asked to', () async {
@@ -1033,6 +1055,161 @@ void main() {
             );
 
             verify(() => logger.progress('Optimizing tests')).called(1);
+          },
+        );
+
+        test('leaves out the ignored workspace packages', () async {
+          final workspaceRoot = createPackage('app');
+          final members = [
+            for (final name in ['first', 'second', 'third', 'third/example'])
+              createPackage(p.join('app', 'packages', name)),
+          ];
+
+          final results = await ProcessOverrides.runZoned(
+            () => TestCLIRunner.test(
+              cwd: workspaceRoot.path,
+              workspace: true,
+              ignore: {'second', 'packages/th*'},
+              logger: logger,
+              testType: TestRunType.dart,
+              overrideTestRunner: runner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            ),
+            runProcess:
+                (
+                  executable,
+                  arguments, {
+                  workingDirectory,
+                  runInShell = false,
+                }) async => ProcessResult(
+                  42,
+                  ExitCode.success.code,
+                  jsonEncode({
+                    'packages': [
+                      {'name': 'app', 'path': workspaceRoot.path},
+                      for (final member in members)
+                        {'name': p.basename(member.path), 'path': member.path},
+                    ],
+                  }),
+                  '',
+                ),
+          );
+
+          expect(
+            results,
+            equals([ExitCode.success.code, ExitCode.success.code]),
+          );
+          expect(
+            startedPackages.map(p.normalize),
+            equals([
+              p.normalize(workspaceRoot.path),
+              p.normalize(members.first.path),
+            ]),
+          );
+        });
+
+        test(
+          'matches --ignore against the package directory with --recursive',
+          () async {
+            final packages = [
+              for (final name in ['first', 'second', 'third', 'third/example'])
+                createPackage(p.join('packages', name)),
+            ];
+
+            await TestCLIRunner.test(
+              cwd: rootDirectory.path,
+              recursive: true,
+              ignore: {'second', 'packages/th*'},
+              logger: logger,
+              testType: TestRunType.dart,
+              overrideTestRunner: runner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            );
+
+            expect(
+              startedPackages.map(p.normalize),
+              equals([p.normalize(packages.first.path)]),
+            );
+          },
+        );
+
+        test('runs the packages of a project that lives in a build '
+            'directory with --recursive', () async {
+          final package = createPackage(p.join('build', 'project', 'first'));
+
+          await TestCLIRunner.test(
+            cwd: p.join(rootDirectory.path, 'build', 'project'),
+            recursive: true,
+            logger: logger,
+            testType: TestRunType.dart,
+            overrideTestRunner: runner,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+          );
+
+          expect(
+            startedPackages.map(p.normalize),
+            equals([p.normalize(package.path)]),
+          );
+        });
+
+        test(
+          'fails when --ignore leaves out every workspace package',
+          () async {
+            final workspaceRoot = createPackage('app');
+
+            await expectLater(
+              ProcessOverrides.runZoned(
+                () => TestCLIRunner.test(
+                  cwd: workspaceRoot.path,
+                  workspace: true,
+                  ignore: {'*'},
+                  logger: logger,
+                  testType: TestRunType.dart,
+                  overrideTestRunner: runner,
+                ),
+                runProcess:
+                    (
+                      executable,
+                      arguments, {
+                      workingDirectory,
+                      runInShell = false,
+                    }) async => ProcessResult(
+                      42,
+                      ExitCode.success.code,
+                      jsonEncode({
+                        'packages': [
+                          {'name': 'app', 'path': workspaceRoot.path},
+                        ],
+                      }),
+                      '',
+                    ),
+              ),
+              throwsA(isA<AllPackagesIgnored>()),
+            );
+            expect(startedPackages, isEmpty);
+          },
+        );
+
+        test(
+          'fails when --ignore leaves out every package with --recursive',
+          () async {
+            createPackage(p.join('packages', 'first'));
+
+            await expectLater(
+              TestCLIRunner.test(
+                cwd: rootDirectory.path,
+                recursive: true,
+                ignore: {'packages'},
+                logger: logger,
+                testType: TestRunType.dart,
+                overrideTestRunner: runner,
+              ),
+              throwsA(isA<AllPackagesIgnored>()),
+            );
+            expect(startedPackages, isEmpty);
           },
         );
 
