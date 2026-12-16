@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:glob/glob.dart';
 import 'package:glob/list_local_fs.dart';
+import 'package:json_annotation/json_annotation.dart';
 import 'package:mason_logger/mason_logger.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as path;
@@ -318,11 +319,20 @@ Pubspec? _tryParsePubspecWithOverrides(Directory directory) {
 
   if (!overridesFile.existsSync()) return tryParsePubspec(pubspecFile);
 
-  try {
-    final pubspecYaml = loadYaml(pubspecFile.readAsStringSync());
-    if (pubspecYaml is! Map) return tryParsePubspec(pubspecFile);
+  final pubspecContents = tryReadUtf8(pubspecFile);
+  if (pubspecContents == null) return tryParsePubspec(pubspecFile);
 
-    final overridesYaml = loadYaml(overridesFile.readAsStringSync());
+  final overridesContents = tryReadUtf8(overridesFile);
+  if (overridesContents == null) return tryParsePubspec(pubspecFile);
+
+  try {
+    final pubspecYaml = loadYaml(pubspecContents);
+    if (pubspecYaml is! Map) return tryParsePubspec(pubspecFile);
+    if (pubspecYaml.keys.any((key) => key is! String)) {
+      return tryParsePubspec(pubspecFile);
+    }
+
+    final overridesYaml = loadYaml(overridesContents);
 
     final merged = <String, dynamic>{
       for (final entry in pubspecYaml.entries) entry.key as String: entry.value,
@@ -337,10 +347,13 @@ Pubspec? _tryParsePubspecWithOverrides(Directory directory) {
     }
 
     return Pubspec.fromJson(merged, lenient: true);
-    // Tolerate any malformed pubspec / overrides by falling back to the
-    // pubspec.yaml alone instead of treating the whole package as broken.
-    // ignore: avoid_catches_without_on_clauses
-  } catch (_) {
+    // Malformed input falls back to the pubspec.yaml alone instead of treating
+    // the whole package as broken. Anything else is a bug of ours and surfaces.
+  } on YamlException {
+    return tryParsePubspec(pubspecFile);
+  } on CheckedFromJsonException {
+    // Pubspec.parse wraps this one, but fromJson, which this path calls to
+    // apply the overrides, throws it directly.
     return tryParsePubspec(pubspecFile);
   }
 }
