@@ -70,8 +70,6 @@ enum PubspecDependencyType._(final String value, final String optionName) {
 /// lenient so valid-but-unmodeled keys (e.g. a `flutter:` block) do not throw.
 /// Any other failure is a bug of ours and is left to the caller.
 Pubspec? tryParsePubspec(File pubspecFile) {
-  if (!pubspecFile.existsSync()) return null;
-
   final contents = tryReadUtf8(pubspecFile);
   if (contents == null) return null;
 
@@ -90,13 +88,13 @@ Pubspec? tryParsePubspec(File pubspecFile) {
   }
 }
 
-/// Reads [file] as UTF-8, returning `null` when the file cannot be read or when
-/// its bytes are not valid UTF-8.
+/// Reads [file] as UTF-8, returning `null` when there is nothing to read or
+/// when what is there is not UTF-8.
 ///
-/// A pubspec saved in another encoding is malformed input rather than a failure
-/// of ours, and a file we are not allowed to read holds no pubspec to parse
-/// either, so both are reported the way a missing file is: there is no pubspec
-/// here.
+/// That covers a missing file, a file we are not allowed to read, and a pubspec
+/// saved in another encoding: none of them is a failure of ours, and none of
+/// them holds a pubspec, so all three are reported the way a missing file
+/// always was.
 String? tryReadUtf8(File file) {
   try {
     return utf8.decode(file.readAsBytesSync());
