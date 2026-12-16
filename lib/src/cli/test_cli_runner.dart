@@ -456,8 +456,9 @@ This command should be run from the root of your ${testType.projectKind} project
 
 /// Runs [cmd] on the package [directories], at most [limit] at a time.
 ///
-/// Results and output keep the order of [directories]: the first unfinished
-/// package streams its output, the ones after it hold theirs back.
+/// When more than one runs at a time, packages with the most test files start
+/// first. Results and output keep the order of [directories]: the first
+/// unfinished package streams its output, the ones after it hold theirs back.
 Future<List<int>> _runConcurrently(
   List<String> directories, {
   required int limit,
@@ -472,6 +473,11 @@ Future<List<int>> _runConcurrently(
 }) async {
   final output = _OrderedOutput(directories.length, stdout, stderr);
   final results = List<int?>.filled(directories.length, null);
+  final starts = List.generate(directories.length, (index) => index);
+  if (limit > 1) {
+    final sizes = directories.map(_testFileCount).toList();
+    mergeSort(starts, compare: (a, b) => sizes[b].compareTo(sizes[a]));
+  }
   var next = 0;
   var failed = false;
 
@@ -480,7 +486,7 @@ Future<List<int>> _runConcurrently(
     while (!failed &&
         !(ProcessSignalOverrides.current?.isSigintEmitted ?? false) &&
         next < directories.length) {
-      final index = next++;
+      final index = starts[next++];
       try {
         results[index] = await cmd(
           directories[index],
@@ -498,6 +504,19 @@ Future<List<int>> _runConcurrently(
     for (var i = 0; i < min(limit, directories.length); i++) worker(),
   ]);
   return results.nonNulls.toList();
+}
+
+/// The number of test files in the package at [directory], or 0 when they
+/// can't be listed: the count only decides which packages start first.
+int _testFileCount(String directory) {
+  try {
+    return Directory(p.join(directory, 'test'))
+        .listSync(recursive: true)
+        .where((entity) => entity.path.endsWith('_test.dart'))
+        .length;
+  } on FileSystemException {
+    return 0;
+  }
 }
 
 /// Orders the output of packages that run at the same time.
