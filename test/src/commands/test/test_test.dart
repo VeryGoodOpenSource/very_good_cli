@@ -29,6 +29,11 @@ const expectedTestUsage = [
       '    --coverage                                               Whether to collect coverage information.\n'
       '-r, --recursive                                              Run tests recursively for all nested packages.\n'
       '    --workspace                                              Run tests for every package of the Pub workspace.\n'
+      '    --reporter                                               How to print the test results.\n'
+      '\n'
+      '          [compact] (default)                                A single line, updated continuously.\n'
+      '          [failures-only]                                    Only the failing tests, with no output for the passing ones.\n'
+      '\n'
       '    --[no-]optimization                                      Whether to apply optimizations for test performance.\n'
       '                                                             Automatically disabled when --platform is specified.\n'
       '                                                             Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.\n'
@@ -85,6 +90,7 @@ abstract class FlutterTestCommand {
     int? shardIndex,
     int? totalShards,
     int bundleCount,
+    TestReporter reporter,
   });
 }
 
@@ -107,6 +113,7 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(CoverageCollectionMode.imports);
+      registerFallbackValue(TestReporter.compact);
     });
 
     setUp(() {
@@ -141,6 +148,7 @@ void main() {
           shardIndex: any(named: 'shardIndex'),
           totalShards: any(named: 'totalShards'),
           bundleCount: any(named: 'bundleCount'),
+          reporter: any(named: 'reporter'),
         ),
       ).thenAnswer((_) async => [0]);
       when<dynamic>(() => argResults['concurrency']).thenReturn(concurrency);
@@ -227,6 +235,7 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => flutterTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: defaultArguments,
           logger: logger,
@@ -244,6 +253,7 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verifyNever(
         () => flutterTest(
+          reporter: any(named: 'reporter'),
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
@@ -269,6 +279,7 @@ void main() {
       test('exits with 70 when tests do not pass', () async {
         when(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
@@ -294,6 +305,7 @@ void main() {
         final exception = Exception('oops');
         when(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
@@ -313,6 +325,7 @@ void main() {
         expect(result, equals(ExitCode.unavailable.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: defaultArguments,
             logger: logger,
@@ -330,6 +343,7 @@ void main() {
           const exception = InvalidOptimizationGlob('bad glob');
           when(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               cwd: any(named: 'cwd'),
               recursive: any(named: 'recursive'),
               workspace: any(named: 'workspace'),
@@ -361,6 +375,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             workspace: true,
             optimizePerformance: true,
             arguments: defaultArguments,
@@ -368,6 +383,23 @@ void main() {
             stdout: logger.write,
             stderr: logger.err,
             bundleCount: any(named: 'bundleCount'),
+          ),
+        ).called(1);
+      });
+
+      test('prints only the failures with --reporter failures-only', () async {
+        when<dynamic>(() => argResults['reporter']).thenReturn('failures-only');
+        final result = await testCommand.run();
+        expect(result, equals(ExitCode.success.code));
+        verify(
+          () => flutterTest(
+            bundleCount: any(named: 'bundleCount'),
+            reporter: TestReporter.failuresOnly,
+            optimizePerformance: true,
+            arguments: defaultArguments,
+            logger: logger,
+            stdout: logger.write,
+            stderr: logger.err,
           ),
         ).called(1);
       });
@@ -407,6 +439,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             recursive: true,
             optimizePerformance: true,
             arguments: defaultArguments,
@@ -424,6 +457,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             arguments: ['-j', '1', '--no-pub', '--suppress-analytics'],
             optimizePerformance: true,
             logger: logger,
@@ -439,6 +473,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: defaultArguments,
             logger: logger,
@@ -455,6 +490,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             arguments: defaultArguments,
             logger: logger,
             stdout: logger.write,
@@ -470,6 +506,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             arguments: ['--update-goldens', ...defaultArguments],
             logger: logger,
             stdout: logger.write,
@@ -485,6 +522,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: ['--fail-fast', ...defaultArguments],
             logger: logger,
@@ -501,6 +539,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             arguments: [
               '--platform',
               'chrome',
@@ -521,6 +560,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             arguments: [
               '--platform',
               'chrome',
@@ -541,6 +581,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             arguments: [
               '--platform',
               'chrome',
@@ -564,6 +605,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               arguments: defaultArguments,
               optimizePerformance: true,
               randomSeed: any(named: 'randomSeed', that: isNotEmpty),
@@ -586,6 +628,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               arguments: defaultArguments,
               randomSeed: randomSeed,
               optimizePerformance: true,
@@ -604,6 +647,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: ['-t', 'test-tag', ...defaultArguments],
             logger: logger,
@@ -620,6 +664,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: ['-x', 'test-tag', ...defaultArguments],
             logger: logger,
@@ -637,6 +682,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: [
               '--dart-define=FOO=bar',
@@ -658,6 +704,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: [
               '--dart-define-from-file=defines/foo.json',
@@ -678,6 +725,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: [...defaultArguments],
             logger: logger,
@@ -702,6 +750,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               arguments: [...defaultArguments, ...rest],
               logger: logger,
               stdout: logger.write,
@@ -735,6 +784,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             recursive: true,
             optimizePerformance: true,
             arguments: [...defaultArguments, '--track-wdiget-creation'],
@@ -759,6 +809,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               optimizePerformance: true,
               arguments: [...defaultArguments, ...rest],
               logger: logger,
@@ -776,6 +827,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: ['--run-skipped', ...defaultArguments],
             logger: logger,
@@ -792,6 +844,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: ['--flavor', 'development', ...defaultArguments],
             logger: logger,
@@ -808,6 +861,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: [...defaultArguments, '--timeout=30s'],
             logger: logger,
@@ -827,6 +881,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               optimizePerformance: true,
               arguments: [
                 ...defaultArguments,
@@ -849,6 +904,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             collectCoverage: true,
             optimizePerformance: true,
             arguments: defaultArguments,
@@ -867,6 +923,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             collectCoverage: true,
             arguments: defaultArguments,
@@ -887,6 +944,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               optimizePerformance: true,
               collectCoverage: true,
               arguments: defaultArguments,
@@ -906,6 +964,7 @@ void main() {
         const exception = MinCoverageNotMet(0, minCoverage: 100);
         when(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
@@ -925,6 +984,7 @@ void main() {
         expect(result, equals(ExitCode.software.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             collectCoverage: true,
             arguments: defaultArguments,
@@ -954,6 +1014,7 @@ void main() {
         );
         when(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
@@ -990,6 +1051,7 @@ void main() {
           const exception = MinCoverageNotMet(99.999995, minCoverage: 100);
           when(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               cwd: any(named: 'cwd'),
               recursive: any(named: 'recursive'),
               workspace: any(named: 'workspace'),
@@ -1009,6 +1071,7 @@ void main() {
           expect(result, equals(ExitCode.software.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               optimizePerformance: true,
               collectCoverage: true,
               arguments: defaultArguments,
@@ -1037,6 +1100,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               optimizePerformance: true,
               collectCoverage: true,
               excludeFromCoverage: '*.g.dart',
@@ -1059,6 +1123,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             collectCoverage: true,
             excludeFromCoverage: '*.g.dart *.freezed.dart',
@@ -1079,6 +1144,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               optimizePerformance: true,
               collectCoverage: true,
               showUncovered: true,
@@ -1102,6 +1168,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               optimizePerformance: true,
               collectCoverage: true,
               arguments: defaultArguments,
@@ -1126,6 +1193,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               optimizePerformance: true,
               collectCoverage: true,
               arguments: defaultArguments,
@@ -1150,6 +1218,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               optimizePerformance: true,
               collectCoverage: true,
               arguments: defaultArguments,
@@ -1179,6 +1248,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             shardIndex: 2,
             totalShards: 3,
             optimizePerformance: true,
@@ -1197,6 +1267,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: defaultArguments,
             logger: logger,
@@ -1220,6 +1291,7 @@ void main() {
         ).called(1);
         verifyNever(
           () => flutterTest(
+            reporter: any(named: 'reporter'),
             shardIndex: any(named: 'shardIndex'),
             totalShards: any(named: 'totalShards'),
             bundleCount: any(named: 'bundleCount'),
@@ -1349,6 +1421,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => flutterTest(
+              reporter: any(named: 'reporter'),
               shardIndex: 1,
               totalShards: 3,
               optimizePerformance: true,

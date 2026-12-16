@@ -212,6 +212,7 @@ This command should be run from the root of your ${testType.projectKind} project
     void Function(String)? stderr,
     List<String>? reportOn,
     bool checkIgnore = false,
+    TestReporter reporter = TestReporter.compact,
     @visibleForTesting VeryGoodTestRunner? overrideTestRunner,
   }) async {
     final initialCwd = cwd;
@@ -241,6 +242,7 @@ This command should be run from the root of your ${testType.projectKind} project
       arguments: arguments,
       stdout: stdout,
       stderr: stderr,
+      reporter: reporter,
     );
 
     if (workspace) {
@@ -277,6 +279,7 @@ This command should be run from the root of your ${testType.projectKind} project
     required List<String>? arguments,
     required void Function(String)? stdout,
     required void Function(String)? stderr,
+    required TestReporter reporter,
   }) async {
     await coverageReport.clean();
 
@@ -312,11 +315,12 @@ This command should be run from the root of your ${testType.projectKind} project
       return ExitCode.success.code;
     }
 
-    final reporter = _TestEventReporter(
+    final eventReporter = _TestEventReporter(
       stdout: stdout ?? noop,
       stderr: stderr ?? noop,
       optimization: optimization,
       cwd: cwd,
+      reporter: reporter,
     );
 
     return await _overrideAnsiOutput(
@@ -325,7 +329,7 @@ This command should be run from the root of your ${testType.projectKind} project
           _testCommand(
             cwd: cwd,
             testRunner: testRunner,
-            reporter: reporter,
+            reporter: eventReporter,
             optimization: optimization,
             arguments: [
               ...coverageReport.collectArguments,
@@ -339,13 +343,13 @@ This command should be run from the root of your ${testType.projectKind} project
             stdout: stdout ?? noop,
             stderr: stderr ?? noop,
           ).whenComplete(() async {
-            TestRunRecorder.current?.recordPackage(reporter.results);
+            TestRunRecorder.current?.recordPackage(eventReporter.results);
             await optimization.cleanUp();
             // A sharded run with every test filtered out collects no
             // coverage, but the merge step downstream still expects a
             // report from every shard. Leave an empty one behind and
             // skip finalize, like [isEmptyShard] does.
-            if (reporter.exitedWithoutRunningAnyTest &&
+            if (eventReporter.exitedWithoutRunningAnyTest &&
                 optimization.shardIndex != null) {
               await coverageReport.writeEmpty();
               return;
@@ -354,7 +358,7 @@ This command should be run from the root of your ${testType.projectKind} project
             // that was interrupted, or that failed, may not have run any
             // test.
             await coverageReport.finalize(
-              reportExpected: reporter.exitedSuccessfully,
+              reportExpected: eventReporter.exitedSuccessfully,
               stdout: stdout,
             );
           }),
@@ -464,6 +468,7 @@ Future<int> _testCommand({
 
   sigintWatchSubscription = sigintWatch.listen((_) async {
     await optimization.cleanUp();
+    await timerSubscription.cancel();
     await subscription.cancel();
     await sigintWatchSubscription.cancel();
     return completer.complete(ExitCode.success.code);
@@ -488,10 +493,18 @@ Future<int> _testCommand({
         runInShell: true,
       ).listen(
         (event) {
-          if (event.shouldCancelTimer()) unawaited(timerSubscription.cancel());
+          // Without progress, the ticks show that the run is alive until the
+          // summary is printed. Without ANSI they can't redraw in place, so
+          // they would pile up on one line of the log.
+          final ticksUntilDone = !reporter.showsProgress && ansiOutputEnabled;
+          if (event is DoneTestEvent ||
+              (!ticksUntilDone && event.shouldCancelTimer())) {
+            unawaited(timerSubscription.cancel());
+          }
           reporter.report(event);
 
           if (event is! ExitTestEvent || completer.isCompleted) return;
+          unawaited(timerSubscription.cancel());
           unawaited(subscription.cancel());
           unawaited(sigintWatchSubscription.cancel());
           completer.complete(_exitCodeOfEvent(event, optimization));

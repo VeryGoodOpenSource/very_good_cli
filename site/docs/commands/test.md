@@ -16,6 +16,11 @@ very_good test [arguments]
     --coverage                        Whether to collect coverage information.
 -r, --recursive                       Run tests recursively for all nested packages.
     --workspace                       Run tests for every package of the Pub workspace.
+    --reporter                        How to print the test results.
+
+          [compact] (default)         A single line, updated continuously.
+          [failures-only]             Only the failing tests, with no output for the passing ones.
+
     --[no-]optimization               Whether to apply optimizations for test performance.
                                       Automatically disabled when --platform is specified.
                                       Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.
@@ -88,7 +93,7 @@ very_good test --coverage --file-reporter json:reports/tests.json
 ```
 
 :::info
-`--reporter` and `--machine` are intentionally not exposed: they replace stdout with a machine-readable stream, which prevents `very_good test` from rendering progress and picking up failures. `--file-reporter` gives you the same machine-readable content without that trade-off.
+`--reporter` picks how `very_good test` prints the results (`compact` or `failures-only`), not the runner's reporter. `--machine` is intentionally not exposed: it replaces stdout with a machine-readable stream, which prevents `very_good test` from rendering progress and picking up failures. `--file-reporter` gives you the same machine-readable content without that trade-off.
 :::
 
 :::tip
