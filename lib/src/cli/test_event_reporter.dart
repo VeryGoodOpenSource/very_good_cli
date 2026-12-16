@@ -8,6 +8,9 @@ class _TestEventReporter({
   required final TestOptimization optimization,
   required final String cwd,
   required final TestReporter reporter,
+
+  /// The directory the recorded failing test files are relative to.
+  required final String reportRoot,
 }) {
   final _suites = <int, TestSuite>{};
   final _groups = <int, TestGroup>{};
@@ -118,7 +121,7 @@ class _TestEventReporter({
   /// bundle, which is deleted once the run ends. The bundle's own `test`
   /// directory is reported instead so the path still names a file that exists.
   String _relativizeReportPath(String path) {
-    final resolved = p.relative(p.join(cwd, path));
+    final resolved = p.relative(p.join(cwd, path), from: reportRoot);
     final basename = p.basename(resolved);
     if (testOptimizerBundlePattern.stringMatch(basename) == basename) {
       return p.dirname(resolved);

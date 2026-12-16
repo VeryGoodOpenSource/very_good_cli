@@ -249,6 +249,7 @@ typedef DartTestCommandCall = Future<List<int>> Function({
   int? totalShards,
   int bundleCount,
   TestReporter reporter,
+  int packageConcurrency,
 });
 
 /// {@template dart_test_command}
@@ -287,6 +288,13 @@ class DartTestCommand({
             reporter.cliName: reporter.description,
         },
         help: 'How to print the test results.',
+      )
+      ..addOption(
+        'package-concurrency',
+        defaultsTo: '1',
+        help:
+            'The number of packages tested at the same time, with '
+            '--workspace or --recursive.',
       )
       ..addFlag(
         'optimization',
@@ -442,12 +450,14 @@ class DartTestCommand({
     final recursive = _argResults['recursive'] as bool;
     final workspace = _argResults['workspace'] as bool;
     final reporter = TestReporter.parse(_argResults['reporter'] as String?);
+    final rawPackageConcurrency = _argResults['package-concurrency'] as String;
 
     final targetError = TestCLIRunner.validateTarget(
       targetPath: targetPath,
       recursive: recursive,
       workspace: workspace,
       rest: _argResults.rest,
+      rawPackageConcurrency: rawPackageConcurrency,
       testType: TestRunType.dart,
       logger: _logger,
     );
@@ -478,6 +488,7 @@ class DartTestCommand({
       recursive: recursive,
       workspace: workspace,
       reporter: reporter,
+      packageConcurrency: int.parse(rawPackageConcurrency),
     );
   }
 
@@ -487,6 +498,7 @@ class DartTestCommand({
     required bool recursive,
     required bool workspace,
     required TestReporter reporter,
+    required int packageConcurrency,
   }) {
     return TestCLIRunner.exitCodeOf(
       () => _dartTest(
@@ -511,6 +523,7 @@ class DartTestCommand({
         totalShards: int.tryParse(options.totalShards ?? ''),
         bundleCount: int.tryParse(options.concurrency) ?? 1,
         reporter: reporter,
+        packageConcurrency: packageConcurrency,
       ),
       logger: _logger,
     );
