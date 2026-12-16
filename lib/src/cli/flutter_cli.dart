@@ -247,18 +247,19 @@ Future<List<T>> _runCommand<T>({
   }
 
   return await _runSequentially(
-    _pubspecDirectories(cwd: cwd, ignore: ignore),
+    _pubspecDirectories(cwd: cwd, excludes: ignore.excludes),
     cmd: cmd,
   );
 }
 
-/// The directories below [cwd] with a `pubspec.yaml`, except the [ignore]d.
+/// The directories below [cwd] with a `pubspec.yaml`, except the ones
+/// [excludes] leaves out.
 List<String> _pubspecDirectories({
   required String cwd,
-  required Set<String> ignore,
+  required bool Function(FileSystemEntity pubspec) excludes,
 }) {
   final pubspecs = _Cmd.sortedPubspecs(
-    where: (entity) => !ignore.excludes(entity) && _isPubspec(entity),
+    where: (entity) => !excludes(entity) && _isPubspec(entity),
     cwd: cwd,
   );
 
