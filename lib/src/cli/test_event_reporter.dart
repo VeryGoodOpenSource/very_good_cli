@@ -1,7 +1,5 @@
 part of 'cli.dart';
 
-const _optimizerBundleName = '.test_optimizer.dart';
-
 class _TestEventReporter({
   required final void Function(String) stdout,
   required final void Function(String) stderr,
@@ -91,7 +89,7 @@ class _TestEventReporter({
   String _relativizeReportPath(String path) {
     final resolved = p.relative(p.join(cwd, path));
     final basename = p.basename(resolved);
-    if (basename == _optimizerBundleName) {
+    if (testOptimizerBundlePattern.stringMatch(basename) == basename) {
       return p.dirname(resolved);
     }
     return resolved;
