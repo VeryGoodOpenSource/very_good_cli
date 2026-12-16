@@ -20,6 +20,7 @@ export 'package:very_good_cli/src/test_optimizer/test_optimizer.dart';
 part 'dart_cli.dart';
 part 'flutter_cli.dart';
 part 'git_cli.dart';
+part 'test_cache_store.dart';
 part 'test_cli_runner.dart';
 part 'test_event_reporter.dart';
 part 'test_run_recorder.dart';
