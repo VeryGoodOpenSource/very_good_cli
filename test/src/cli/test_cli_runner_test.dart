@@ -46,6 +46,22 @@ void main() {
     });
   });
 
+  group(TestReporter, () {
+    test('parses its CLI name, and defaults to compact', () {
+      expect(TestReporter.parse('failures-only'), TestReporter.failuresOnly);
+      expect(TestReporter.parse('compact'), TestReporter.compact);
+      expect(TestReporter.parse(null), TestReporter.compact);
+    });
+
+    test('redraws a live line only when it shows progress', () {
+      expect(TestReporter.compact.showsProgress, isTrue);
+      expect(TestReporter.compact.failureLineEnd, isEmpty);
+
+      expect(TestReporter.failuresOnly.showsProgress, isFalse);
+      expect(TestReporter.failuresOnly.failureLineEnd, equals('\n'));
+    });
+  });
+
   group(TestCLIRunner, () {
     setUpAll(() {
       registerFallbackValue(_FakeGeneratorTarget());
@@ -788,6 +804,121 @@ void main() {
         );
       });
 
+      test(
+        'keeps ticking while tests report with the failures-only reporter',
+        () async {
+          final tempDirectory = Directory.systemTemp.createTempSync();
+          addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+          final controller = StreamController<TestEvent>();
+          File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+          Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+          unawaited(
+            TestCLIRunner.test(
+              cwd: tempDirectory.path,
+              logger: logger,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+              testType: TestRunType.flutter,
+              reporter: TestReporter.failuresOnly,
+              forceAnsi: true,
+              overrideTestRunner: testRunner(controller.stream),
+            ),
+          );
+
+          // A test reporting does not stop the ticks.
+          controller.add(
+            const MessageTestEvent(
+              testID: 1,
+              messageType: 'print',
+              message: 'noise',
+              time: 0,
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 1200));
+
+          controller
+            ..add(const DoneTestEvent(success: true, time: 0))
+            ..add(const ExitTestEvent(exitCode: 0, time: 0));
+
+          await Future<void>.delayed(Duration.zero);
+
+          expect(stdoutLogs, contains(endsWith(' ...')));
+          expect(stdoutLogs, isNot(contains(contains('noise'))));
+          expect(stdoutLogs.last, contains('All tests passed!'));
+        },
+      );
+
+      test('stops ticking at the first test event without ANSI output with '
+          'the failures-only reporter', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        final controller = StreamController<TestEvent>();
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+        unawaited(
+          TestCLIRunner.test(
+            cwd: tempDirectory.path,
+            logger: logger,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+            testType: TestRunType.flutter,
+            reporter: TestReporter.failuresOnly,
+            forceAnsi: false,
+            overrideTestRunner: testRunner(controller.stream),
+          ),
+        );
+
+        controller.add(
+          const MessageTestEvent(
+            testID: 1,
+            messageType: 'print',
+            message: 'noise',
+            time: 0,
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+
+        controller
+          ..add(const DoneTestEvent(success: true, time: 0))
+          ..add(const ExitTestEvent(exitCode: 0, time: 0));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(stdoutLogs, isNot(contains(endsWith(' ...'))));
+      });
+
+      test('stops ticking once the summary is printed with the failures-only '
+          'reporter', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        final controller = StreamController<TestEvent>();
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+        unawaited(
+          TestCLIRunner.test(
+            cwd: tempDirectory.path,
+            logger: logger,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+            testType: TestRunType.flutter,
+            reporter: TestReporter.failuresOnly,
+            overrideTestRunner: testRunner(controller.stream),
+          ),
+        );
+
+        controller.add(const DoneTestEvent(success: true, time: 0));
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+        controller.add(const ExitTestEvent(exitCode: 0, time: 0));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(stdoutLogs.last, contains('All tests passed!'));
+      });
+
       test('runs tests (passing)', () async {
         final tempDirectory = Directory.systemTemp.createTempSync();
         addTearDown(() => tempDirectory.deleteSync(recursive: true));
@@ -1216,6 +1347,74 @@ void main() {
         );
       });
 
+      test('prints what a test prints after it fails with the failures-only '
+          'reporter', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+        MessageTestEvent print(String message) => MessageTestEvent(
+          testID: 1,
+          messageType: 'print',
+          message: message,
+          time: 0,
+        );
+
+        await TestCLIRunner.test(
+          testType: TestRunType.flutter,
+          cwd: tempDirectory.path,
+          reporter: TestReporter.failuresOnly,
+          stdout: stdoutLogs.add,
+          stderr: stderrLogs.add,
+          overrideTestRunner: testRunner(
+            Stream.fromIterable([
+              SuiteTestEvent(
+                suite: TestSuite(
+                  id: 0,
+                  platform: 'vm',
+                  path: p.join(tempDirectory.path, 'test', 'a_test.dart'),
+                ),
+                time: 0,
+              ),
+              TestStartEvent(
+                test: Test(
+                  id: 1,
+                  name: 'a fails',
+                  suiteID: 0,
+                  groupIDs: const [],
+                  metadata: TestMetadata(skip: false),
+                ),
+                time: 0,
+              ),
+              print('before'),
+              const ErrorTestEvent(
+                testID: 1,
+                error: 'error',
+                stackTrace: '',
+                isFailure: true,
+                time: 0,
+              ),
+              print('tearDown'),
+              const TestDoneEvent(
+                testID: 1,
+                result: TestResult.failure,
+                skipped: false,
+                hidden: false,
+                time: 0,
+              ),
+              const DoneTestEvent(success: false, time: 0),
+              const ExitTestEvent(exitCode: 1, time: 0),
+            ]),
+          ),
+          logger: logger,
+        );
+
+        expect(stdoutLogs, contains(contains('before')));
+        expect(stdoutLogs, contains(contains('tearDown')));
+      });
+
       test('records a test file that failed to load', () async {
         final tempDirectory = Directory.systemTemp.createTempSync();
         addTearDown(() => tempDirectory.deleteSync(recursive: true));
@@ -1403,6 +1602,42 @@ void main() {
         expect(skippedTests, isNotEmpty);
         expect(recorder.results.skipped, equals(skippedTests.length));
       });
+
+      test(
+        'prints only what failing tests print with the failures-only reporter',
+        () async {
+          final tempDirectory = Directory.systemTemp.createTempSync();
+          addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+          File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+          Directory(p.join(tempDirectory.path, 'test')).createSync();
+          await TestCLIRunner.test(
+            testType: TestRunType.flutter,
+            cwd: tempDirectory.path,
+            reporter: TestReporter.failuresOnly,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+            overrideTestRunner: testRunner(
+              Stream.fromIterable([
+                ...skipExceptionMessageJsonOutput(tempDirectory.path)
+                    .map(TestEvent.fromJson),
+                const ExitTestEvent(exitCode: 0, time: 0),
+              ]),
+            ),
+            logger: logger,
+          );
+
+          expect(
+            stdoutLogs,
+            equals([
+              'Running "flutter test" in . ...\n',
+              '\x1B[2K\r00:05 +8 -1 ~2: Some tests failed.\n',
+            ]),
+          );
+          expect(stderrLogs, contains(contains('EXCEPTION CAUGHT')));
+          expect(stderrLogs, contains(endsWith('(FAILED)\n')));
+        },
+      );
 
       test('runs tests (noisy)', () async {
         final tempDirectory = Directory.systemTemp.createTempSync();
