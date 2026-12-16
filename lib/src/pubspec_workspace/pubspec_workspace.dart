@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:checked_yaml/checked_yaml.dart';
 import 'package:glob/glob.dart';
 import 'package:glob/list_local_fs.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -345,8 +344,6 @@ Pubspec? _tryParsePubspecWithOverrides(Directory directory) {
     // Malformed input falls back to the pubspec.yaml alone instead of treating
     // the whole package as broken. Anything else is a bug of ours and surfaces.
   } on YamlException {
-    return tryParsePubspec(pubspecFile);
-  } on ParsedYamlException {
     return tryParsePubspec(pubspecFile);
   } on CheckedFromJsonException {
     // Pubspec.parse wraps this one, but fromJson, which this path calls to
