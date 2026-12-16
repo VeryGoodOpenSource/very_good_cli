@@ -319,14 +319,20 @@ Pubspec? _tryParsePubspecWithOverrides(Directory directory) {
 
   if (!overridesFile.existsSync()) return tryParsePubspec(pubspecFile);
 
+  final pubspecContents = tryReadUtf8(pubspecFile);
+  if (pubspecContents == null) return tryParsePubspec(pubspecFile);
+
+  final overridesContents = tryReadUtf8(overridesFile);
+  if (overridesContents == null) return tryParsePubspec(pubspecFile);
+
   try {
-    final pubspecYaml = loadYaml(pubspecFile.readAsStringSync());
+    final pubspecYaml = loadYaml(pubspecContents);
     if (pubspecYaml is! Map) return tryParsePubspec(pubspecFile);
     if (pubspecYaml.keys.any((key) => key is! String)) {
       return tryParsePubspec(pubspecFile);
     }
 
-    final overridesYaml = loadYaml(overridesFile.readAsStringSync());
+    final overridesYaml = loadYaml(overridesContents);
 
     final merged = <String, dynamic>{
       for (final entry in pubspecYaml.entries) entry.key as String: entry.value,

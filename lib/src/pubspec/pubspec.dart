@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:checked_yaml/checked_yaml.dart';
@@ -63,14 +64,17 @@ enum PubspecDependencyType._(final String value, final String optionName) {
 
 /// Tolerantly parses a [Pubspec] from [pubspecFile].
 ///
-/// Returns `null` when the file does not exist, or when the input itself is
-/// malformed: invalid YAML, a document that is not a map, or a shape the model
-/// does not accept. Parsing is lenient so valid-but-unmodeled keys (e.g. a
-/// `flutter:` block) do not throw. Any other failure is a bug of ours and is
-/// left to the caller.
+/// Returns `null` when the file does not exist, when it cannot be read, or when
+/// the input itself is malformed: bytes that are not UTF-8, invalid YAML, a
+/// document that is not a map, or a shape the model does not accept. Parsing is
+/// lenient so valid-but-unmodeled keys (e.g. a `flutter:` block) do not throw.
+/// Any other failure is a bug of ours and is left to the caller.
 Pubspec? tryParsePubspec(File pubspecFile) {
   if (!pubspecFile.existsSync()) return null;
-  final contents = pubspecFile.readAsStringSync();
+
+  final contents = tryReadUtf8(pubspecFile);
+  if (contents == null) return null;
+
   try {
     // Malformed input is checked here, so the model's own casts cannot throw a
     // TypeError: a document that is not a map, or one whose keys are not
@@ -82,6 +86,23 @@ Pubspec? tryParsePubspec(File pubspecFile) {
   } on YamlException {
     return null;
   } on ParsedYamlException {
+    return null;
+  }
+}
+
+/// Reads [file] as UTF-8, returning `null` when the file cannot be read or when
+/// its bytes are not valid UTF-8.
+///
+/// A pubspec saved in another encoding is malformed input rather than a failure
+/// of ours, and a file we are not allowed to read holds no pubspec to parse
+/// either, so both are reported the way a missing file is: there is no pubspec
+/// here.
+String? tryReadUtf8(File file) {
+  try {
+    return utf8.decode(file.readAsBytesSync());
+  } on FileSystemException {
+    return null;
+  } on FormatException {
     return null;
   }
 }

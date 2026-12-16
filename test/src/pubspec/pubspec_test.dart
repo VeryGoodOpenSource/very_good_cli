@@ -102,23 +102,36 @@ void main() {
       expect(tryParsePubspec(file), isNull);
     });
 
-    test('lets a failure that is not malformed input surface', () {
-      // A file we cannot read is our problem, not the pubspec's: it has to
-      // reach the caller instead of being reported as "no pubspec".
+    test('returns null when the bytes are not valid UTF-8', () {
+      final file = File(path.join(tempDirectory.path, 'pubspec.yaml'))
+        ..writeAsBytesSync(const [0xff, 0xfe, 0x00]);
+
+      expect(tryParsePubspec(file), isNull);
+    });
+
+    test('returns null when the file cannot be read', () {
       final file = pubspecFile('name: example\n');
       final chmod = Process.runSync('chmod', ['000', file.path]);
       addTearDown(() => Process.runSync('chmod', ['644', file.path]));
-      if (chmod.exitCode != 0) return;
-      // A root user, or a filesystem that ignores the mode, leaves the file
-      // readable; there is nothing to prove then.
-      try {
-        file.readAsStringSync();
+      if (chmod.exitCode != 0) {
+        markTestSkipped('chmod is not available on this platform.');
         return;
+      }
+      var readable = true;
+      try {
+        file.readAsBytesSync();
       } on FileSystemException {
         // The file is unreadable now, which is the case under test.
+        readable = false;
+      }
+      if (readable) {
+        // A root user, or a filesystem that ignores the mode, leaves the file
+        // readable; there is nothing to prove then.
+        markTestSkipped('The file mode is not enforced on this platform.');
+        return;
       }
 
-      expect(() => tryParsePubspec(file), throwsA(isA<FileSystemException>()));
+      expect(tryParsePubspec(file), isNull);
     }, testOn: 'linux || mac-os');
 
     test('parses a valid pubspec', () {
