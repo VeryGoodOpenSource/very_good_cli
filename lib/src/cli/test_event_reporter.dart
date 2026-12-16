@@ -5,13 +5,17 @@ class _TestEventReporter({
   required final void Function(String) stderr,
   required final TestOptimization optimization,
   required final String cwd,
+  required final TestReporter reporter,
 }) {
   final _suites = <int, TestSuite>{};
   final _groups = <int, TestGroup>{};
   final _tests = <int, Test>{};
   final _failedTestErrorMessages = <String, List<String>>{};
 
+  final _heldMessages = <int, List<void Function()>>{};
   final _failingTestsById = <int, FailingTest>{};
+
+  bool get showsProgress => reporter.showsProgress;
 
   var _successCount = 0;
   var _skipCount = 0;
@@ -52,16 +56,24 @@ class _TestEventReporter({
 
   void _reportMessage(MessageTestEvent event) {
     final message = event.message;
+    final void Function() emit;
     if (message.startsWith('Skip:')) {
-      stdout('$_clearLine${lightYellow.wrap(message)}\n');
+      emit = () => stdout('$_clearLine${lightYellow.wrap(message)}\n');
     } else if (message.contains('EXCEPTION')) {
-      stderr('$_clearLine$message');
+      emit = () => stderr('$_clearLine$message');
     } else {
-      stdout('$_clearLine$message\n');
+      emit = () => stdout('$_clearLine$message\n');
+    }
+
+    if (showsProgress || _failingTestsById.containsKey(event.testID)) {
+      emit();
+    } else {
+      _heldMessages.putIfAbsent(event.testID, () => []).add(emit);
     }
   }
 
   void _reportError(ErrorTestEvent event) {
+    _heldMessages.remove(event.testID)?.forEach((emit) => emit());
     stderr('$_clearLine${event.error}');
 
     if (event.stackTrace.trim().isNotEmpty) {
@@ -96,10 +108,12 @@ class _TestEventReporter({
   }
 
   void _reportTestDone(TestDoneEvent event) {
+    _heldMessages.remove(event.testID);
     if (event.hidden) return;
 
     final (:path, :name) = _resolveReport(event.testID);
     _tallyResult(event, testPath: path, testName: name);
+    if (!showsProgress) return;
 
     final timeElapsed = Duration(milliseconds: event.time).formatted();
     final stats = _stats();
@@ -115,14 +129,18 @@ class _TestEventReporter({
     required String testName,
   }) {
     if (event.skipped) {
-      stdout(
-        '''$_clearLine${lightYellow.wrap('$testName $testPath (SKIPPED)')}\n''',
-      );
+      if (showsProgress) {
+        stdout(
+          '''$_clearLine${lightYellow.wrap('$testName $testPath (SKIPPED)')}\n''',
+        );
+      }
       _skipCount++;
     } else if (event.result == TestResult.success) {
       _successCount++;
     } else {
-      stderr('$_clearLine$testName $testPath (FAILED)');
+      stderr(
+        '$_clearLine$testName $testPath (FAILED)${reporter.failureLineEnd}',
+      );
     }
   }
 

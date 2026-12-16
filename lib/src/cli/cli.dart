@@ -23,6 +23,7 @@ part 'git_cli.dart';
 part 'test_cache_store.dart';
 part 'test_cli_runner.dart';
 part 'test_event_reporter.dart';
+part 'test_reporter.dart';
 part 'test_run_recorder.dart';
 
 const R Function<R>(
