@@ -56,6 +56,12 @@ enum TestRunType(final String projectKind) {
   };
 }
 
+/// Thrown when `--ignore` leaves out every package of a run.
+class AllPackagesIgnored implements Exception {
+  @override
+  String toString() => '--ignore leaves out every package.';
+}
+
 /// A class to run test command from a CLI command, like `flutter` or `dart`.
 ///
 /// It abstracts common functionalities like the test optimization, coverage
@@ -145,7 +151,8 @@ class TestCLIRunner {
   ///
   /// Logs the problem and returns the exit code to stop with, or returns
   /// `null` when the run can proceed. [rest] are the positional arguments of
-  /// the command and [testType] names the project in the messages.
+  /// the command, [ignore] the values of `--ignore` and [testType] names the
+  /// project in the messages.
   static int? validateTarget({
     required String targetPath,
     required bool recursive,
@@ -154,6 +161,7 @@ class TestCLIRunner {
     required String rawPackageConcurrency,
     required TestRunType testType,
     required Logger logger,
+    required Set<String> ignore,
   }) {
     if ((int.tryParse(rawPackageConcurrency) ?? 0) < 1) {
       logger.err('--package-concurrency must be a positive integer.');
@@ -162,6 +170,11 @@ class TestCLIRunner {
 
     if (recursive && workspace) {
       logger.err('Cannot combine --recursive with --workspace.');
+      return ExitCode.usage.code;
+    }
+
+    if (ignore.isNotEmpty && !recursive && !workspace) {
+      logger.err('--ignore needs --recursive or --workspace.');
       return ExitCode.usage.code;
     }
 
@@ -264,16 +277,22 @@ This command should be run from the root of your ${testType.projectKind} project
 
     final packages = workspace
         ? await Dart.workspacePackages(logger: logger, cwd: cwd)
-        : _pubspecDirectories(cwd: cwd, ignore: ignore);
-    final directories = [
-      for (final package in packages) _absolutePath(package),
-    ];
+        : _pubspecDirectories(
+            cwd: cwd,
+            excludes: (pubspec) => _isInIgnoredDirectory(pubspec, cwd: cwd),
+          );
     // The workspace root contains every other package.
     final testCache = workspace
         ? TestCacheStore.ofWorkspace(
-            minBy(directories, (package) => p.split(package).length) ?? cwd,
+            minBy(packages, (package) => p.split(package).length) ?? cwd,
           )
         : null;
+    final directories = [
+      for (final package in packages)
+        if (!ignore.ignoresPackage(p.relative(package, from: cwd)))
+          _absolutePath(package),
+    ];
+    if (directories.isEmpty) throw AllPackagesIgnored();
 
     // Packages that run at the same time can't share the progress line.
     final packageLogger = min(packageConcurrency, directories.length) > 1
@@ -415,6 +434,9 @@ This command should be run from the root of your ${testType.projectKind} project
     } on InvalidOptimizationGlob catch (error) {
       logger.err('$error');
       return ExitCode.config.code;
+    } on AllPackagesIgnored catch (error) {
+      logger.err('$error');
+      return ExitCode.usage.code;
     } on Exception catch (error) {
       logger.err('$error');
       return ExitCode.unavailable.code;

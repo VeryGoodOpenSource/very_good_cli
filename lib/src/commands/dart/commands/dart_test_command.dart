@@ -225,6 +225,7 @@ typedef DartTestCommandCall = Future<List<int>> Function({
   String cwd,
   bool recursive,
   bool workspace,
+  Set<String> ignore,
   bool collectCoverage,
   bool optimizePerformance,
   List<String>? excludeOptimization,
@@ -289,6 +290,10 @@ class DartTestCommand({
         help:
             'The number of packages tested at the same time, with '
             '--workspace or --recursive.',
+      )
+      ..addMultiOption(
+        'ignore',
+        help: 'Exclude packages from testing, with --workspace or --recursive.',
       )
       ..addFlag(
         'optimization',
@@ -445,11 +450,13 @@ class DartTestCommand({
     final workspace = _argResults['workspace'] as bool;
     final reporter = TestReporter.parse(_argResults['reporter'] as String?);
     final rawPackageConcurrency = _argResults['package-concurrency'] as String;
+    final ignore = (_argResults['ignore'] as List<String>).toSet();
 
     final targetError = TestCLIRunner.validateTarget(
       targetPath: targetPath,
       recursive: recursive,
       workspace: workspace,
+      ignore: ignore,
       rest: _argResults.rest,
       rawPackageConcurrency: rawPackageConcurrency,
       testType: TestRunType.dart,
@@ -483,6 +490,7 @@ class DartTestCommand({
       workspace: workspace,
       reporter: reporter,
       packageConcurrency: int.parse(rawPackageConcurrency),
+      ignore: ignore,
     );
   }
 
@@ -492,6 +500,7 @@ class DartTestCommand({
     required bool workspace,
     required TestReporter reporter,
     required int packageConcurrency,
+    required Set<String> ignore,
   }) {
     return TestCLIRunner.exitCodeOf(
       () => _dartTest(
@@ -499,6 +508,7 @@ class DartTestCommand({
         excludeOptimization: options.excludeOptimization,
         recursive: recursive,
         workspace: workspace,
+        ignore: ignore,
         logger: _logger,
         stdout: _logger.write,
         stderr: _logger.err,

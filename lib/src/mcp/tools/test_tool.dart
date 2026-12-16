@@ -78,6 +78,15 @@ class TestTool(super.runner) extends VeryGoodTool {
               '"recursive" or "paths". For Dart and Flutter tests. '
               'Defaults to false.',
         ),
+        'ignore': ListSchema(
+          description:
+              'Packages to leave out of a "recursive" or "workspace" run, '
+              'as directory names or globs of the package path relative '
+              'to "directory" (e.g. ["example", "packages/legacy_*"]). '
+              'Packages inside an ignored directory are left out too. '
+              'Requires "recursive" or "workspace".',
+          items: StringSchema(),
+        ),
         'optimization': BooleanSchema(
           description:
               'Whether to bundle the test files into a single entry '
@@ -268,6 +277,7 @@ class TestTool(super.runner) extends VeryGoodTool {
       ...arguments.flag('coverage', '--coverage'),
       ...arguments.flag('recursive', '-r'),
       ...arguments.flag('workspace', '--workspace'),
+      ...arguments.multiOption('ignore', '--ignore'),
       ...arguments.negatableFlag('optimization', 'optimization'),
       ...arguments.multiOption(
         'exclude_optimization',

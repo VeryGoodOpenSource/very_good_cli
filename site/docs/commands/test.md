@@ -23,6 +23,7 @@ very_good test [arguments]
 
     --package-concurrency             The number of packages tested at the same time, with --workspace or --recursive.
                                       (defaults to "1")
+    --ignore                          Exclude packages from testing, with --workspace or --recursive.
     --[no-]optimization               Whether to apply optimizations for test performance.
                                       Automatically disabled when --platform is specified.
                                       Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.
@@ -97,6 +98,13 @@ very_good test --workspace --package-concurrency 3
 Each package still runs up to `--concurrency` test suites at the same time, so the two values multiply.
 
 The packages with the most test files start first, so a large package doesn't start last and keep the run going after the others are done.
+
+To leave packages out of a `--workspace` or `--recursive` run, pass `--ignore` with a directory name or a glob of the package path, relative to the current directory. Packages inside an ignored directory are left out too. It can be passed multiple times.
+
+```sh
+# Test every package of the workspace except the example apps
+very_good test --workspace --ignore example
+```
 
 ### Machine-readable test reports
 
