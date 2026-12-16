@@ -9,6 +9,9 @@ typedef VeryGoodTestRunner = Stream<TestEvent> Function({
   bool runInShell,
 });
 
+/// A Flutter test cache, with or without widget creation tracking.
+final _flutterTestCache = RegExp(r'\.cache\.dill(\.track\.dill)?$');
+
 /// Which test runner to use for running tests.
 enum TestRunType(final String projectKind) {
   /// Run tests using `flutter test`.
@@ -21,6 +24,19 @@ enum TestRunType(final String projectKind) {
   VeryGoodTestRunner get runner => switch (this) {
     TestRunType.flutter => flutterTest,
     TestRunType.dart => dartTest,
+  };
+
+  /// The directory the runner keeps the compiled tests of the package at
+  /// [packageRoot] in.
+  String testCacheOf(String packageRoot) => switch (this) {
+    TestRunType.flutter => p.join(packageRoot, 'build', 'test_cache', 'build'),
+    TestRunType.dart => p.join(packageRoot, '.dart_tool', 'test'),
+  };
+
+  /// Whether the file named [name] holds tests compiled by the runner.
+  bool isTestCache(String name) => switch (this) {
+    TestRunType.flutter => _flutterTestCache.hasMatch(name),
+    TestRunType.dart => name.startsWith('incremental_kernel'),
   };
 
   /// The [CoverageReport] of a run of the tests of the package at
@@ -220,9 +236,14 @@ This command should be run from the root of your ${testType.projectKind} project
     );
 
     if (workspace) {
+      final packages = await Dart.workspacePackages(logger: logger, cwd: cwd);
+      // The workspace root contains every other package.
+      final root = minBy(packages, (package) => p.split(package).length);
+      final testCache = TestCacheStore.ofWorkspace(root ?? cwd);
       return await _runSequentially(
-        await Dart.workspacePackages(logger: logger, cwd: cwd),
-        cmd: testPackage,
+        packages,
+        cmd: (package) =>
+            testCache.run(package, testType, () => testPackage(package)),
       );
     }
 
