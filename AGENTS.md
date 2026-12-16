@@ -73,7 +73,7 @@ Templates use Mason for code generation. Each template has a bundle, a `Template
 - `DartCli`, `FlutterCli`, `GitCli` — wrappers around shell commands. `pub get` times out after 120 seconds, because it hangs forever on a network without internet access
 - `ProcessOverrides` — zone-based dependency injection for mocking `Process.run` in tests
 - `TestCliRunner` — test execution logic with coverage collection
-- `TestOptimizer` (`lib/src/test_optimizer/`) — bundles a package's test files into one generated `test/.test_optimizer.dart`, so the runner starts one VM and compiles once instead of once per file. The bundle is written before the run and deleted after it, and `TestOptimization.resolveReport` maps results back to the files they came from
+- `TestOptimizer` (`lib/src/test_optimizer/`) — bundles a package's test files into generated `test/.test_optimizer.dart` files, one per `-j` slot (`.test_optimizer_<n>.dart` when there is more than one), so the runner compiles a few bundles instead of every file and still loads them concurrently. The bundle is written before the run and deleted after it, and `TestOptimization.resolveReport` maps results back to the files they came from
 - `VeryGoodConfig` (`lib/src/very_good_config/`) — reads `very_good.yaml`. Numeric options are stored as strings, like the values the argument parser yields
 
 ### Testing Patterns

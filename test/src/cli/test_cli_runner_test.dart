@@ -1183,6 +1183,39 @@ void main() {
         expect(stderrLogs, isEmpty);
       });
 
+      test('records a numbered bundle that failed to load', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+        final recorder = TestRunRecorder();
+        final events = jsonEncode(
+          compilationErrorJsonOutput(tempDirectory.path),
+        ).replaceAll('.test_optimizer.dart', '.test_optimizer_2.dart');
+
+        await TestRunRecorder.runZoned(
+          () => TestCLIRunner.test(
+            testType: TestRunType.flutter,
+            cwd: tempDirectory.path,
+            overrideTestRunner: testRunner(
+              Stream.fromIterable([
+                for (final event in jsonDecode(events) as List<dynamic>)
+                  TestEvent.fromJson(event as Map<String, dynamic>),
+                const ExitTestEvent(exitCode: 1, time: 0),
+              ]),
+            ),
+            logger: logger,
+          ),
+          recorder: recorder,
+        );
+
+        expect(
+          recorder.results.failingTests.single.file,
+          equals(p.relative(p.join(tempDirectory.path, 'test'))),
+        );
+      });
+
       test('records a test file that failed to load', () async {
         final tempDirectory = Directory.systemTemp.createTempSync();
         addTearDown(() => tempDirectory.deleteSync(recursive: true));

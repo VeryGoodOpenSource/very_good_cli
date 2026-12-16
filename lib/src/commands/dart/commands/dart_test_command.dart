@@ -241,6 +241,7 @@ typedef DartTestCommandCall = Future<List<int>> Function({
   bool checkIgnore,
   int? shardIndex,
   int? totalShards,
+  int bundleCount,
 });
 
 /// {@template dart_test_command}
@@ -295,7 +296,8 @@ class DartTestCommand({
         abbr: 'j',
         defaultsTo: '4',
         help:
-            'The number of concurrent test suites run. '
+            'The number of concurrent test suites run. With optimization on, '
+            'the tests are also split into this many bundles. '
             'Automatically set to 1 when --platform is specified.',
       )
       ..addOption(
@@ -482,6 +484,7 @@ class DartTestCommand({
         checkIgnore: options.checkIgnore,
         shardIndex: int.tryParse(options.shardIndex ?? ''),
         totalShards: int.tryParse(options.totalShards ?? ''),
+        bundleCount: int.tryParse(options.concurrency) ?? 1,
       ),
       logger: _logger,
     );
