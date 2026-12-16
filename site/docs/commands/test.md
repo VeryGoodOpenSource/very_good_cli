@@ -21,7 +21,7 @@ very_good test [arguments]
                                       Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.
                                       (defaults to on)
     --exclude-optimization=<glob>     A glob which will be used to exclude matching test files from the optimized bundle (e.g. 'test/integration'). Excluded files still run, as their own test suites. Can be passed multiple times.
--j, --concurrency                     The number of concurrent test suites run.
+-j, --concurrency                     The number of concurrent test suites run. With optimization on, the tests are also split into this many bundles.
                                       (defaults to "4")
 -t, --tags                            Run only tests associated with the specified tags.
     --exclude-coverage                One or more space-separated globs, relative to the package root, which will be used to exclude files that match from the coverage (e.g. '**/*.g.dart **/*.freezed.dart').

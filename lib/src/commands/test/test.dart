@@ -297,6 +297,7 @@ typedef FlutterTestCommand = Future<List<int>> Function({
   List<String>? reportOn,
   int? shardIndex,
   int? totalShards,
+  int bundleCount,
 });
 
 /// {@template test_command}
@@ -351,7 +352,8 @@ class TestCommand({
         abbr: 'j',
         defaultsTo: '4',
         help:
-            'The number of concurrent test suites run. '
+            'The number of concurrent test suites run. With optimization on, '
+            'the tests are also split into this many bundles. '
             'Automatically set to 1 when --platform is specified.',
       )
       ..addOption(
@@ -576,6 +578,7 @@ class TestCommand({
         reportOn: options.reportOn.isEmpty ? null : options.reportOn,
         shardIndex: int.tryParse(options.shardIndex ?? ''),
         totalShards: int.tryParse(options.totalShards ?? ''),
+        bundleCount: int.tryParse(options.concurrency) ?? 1,
         arguments: options._runnerArguments,
       ),
       logger: _logger,

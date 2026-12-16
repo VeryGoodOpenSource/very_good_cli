@@ -1,9 +1,5 @@
 part of 'cli.dart';
 
-/// The file name of the test optimizer's generated bundle, as the test runner
-/// reports it in a load failure.
-const _optimizerBundleName = '.test_optimizer.dart';
-
 /// Prints the progress of a test run as its [TestEvent]s arrive, and keeps
 /// the tally of passing, skipped and failing tests the summary is made of.
 class _TestEventReporter({
@@ -111,7 +107,7 @@ class _TestEventReporter({
   String _relativizeReportPath(String path) {
     final resolved = p.relative(p.join(cwd, path));
     final basename = p.basename(resolved);
-    if (basename == _optimizerBundleName) {
+    if (testOptimizerBundlePattern.stringMatch(basename) == basename) {
       return p.dirname(resolved);
     }
     return resolved;
