@@ -6,6 +6,7 @@ repository: https://github.com/VeryGoodOpenSource/very_good_cli
 issue_tracker: https://github.com/VeryGoodOpenSource/very_good_cli/issues
 documentation: https://cli.vgv.dev/docs/overview
 topics: [cli, codegen, test, template, boilerplate]
+publish_to: none
 
 environment:
   sdk: ^3.13.0
@@ -33,7 +34,10 @@ dependencies:
   stack_trace: ^1.11.1
   stream_channel: ^2.1.4
   universal_io: ^2.2.2
-  very_good_test_runner: ^0.6.0
+  very_good_test_runner:
+    git:
+      url: https://github.com/VeryGoodOpenSource/very_good_test_runner
+      ref: flutter-3.47
   yaml: ^3.1.2
 
 dev_dependencies:
