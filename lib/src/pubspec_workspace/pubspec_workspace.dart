@@ -349,6 +349,8 @@ Pubspec? _tryParsePubspecWithOverrides(Directory directory) {
   } on ParsedYamlException {
     return tryParsePubspec(pubspecFile);
   } on CheckedFromJsonException {
+    // Pubspec.parse wraps this one, but fromJson, which this path calls to
+    // apply the overrides, throws it directly.
     return tryParsePubspec(pubspecFile);
   }
 }

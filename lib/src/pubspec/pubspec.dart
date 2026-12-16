@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:checked_yaml/checked_yaml.dart';
-import 'package:json_annotation/json_annotation.dart';
 import 'package:pubspec_parse/pubspec_parse.dart';
 import 'package:yaml/yaml.dart';
 
@@ -83,8 +82,6 @@ Pubspec? tryParsePubspec(File pubspecFile) {
   } on YamlException {
     return null;
   } on ParsedYamlException {
-    return null;
-  } on CheckedFromJsonException {
     return null;
   }
 }
