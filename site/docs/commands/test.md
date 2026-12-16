@@ -76,6 +76,8 @@ very_good test --workspace
 
 `--workspace` cannot be combined with `--recursive`, and cannot target specific test files.
 
+The packages of a workspace share their compiled tests through `.dart_tool/very_good_cli/test_cache` at the workspace root. A package without compiled tests of its own starts from another package's, instead of compiling every dependency from scratch.
+
 ### Machine-readable test reports
 
 If you need a machine-readable summary of your test results (for example to feed a CI tool or convert to JUnit XML), use `--file-reporter`. It maps directly to the `--file-reporter` flag from `flutter test` and `dart test`, and writes the report to a file instead of stdout — so it stays compatible with `very_good test`'s optimization and progress rendering.
