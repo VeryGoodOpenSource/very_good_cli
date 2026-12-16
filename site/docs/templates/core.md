@@ -14,7 +14,7 @@ We liked the [starter app][counter_app_link] provided by the `flutter create` co
 
 ## App Features ✨
 
-- **Multi-Platform Support** - Support for iOS, Android, Web, Windows, macOS, and Linux
+- **Multi-Platform Support** - Support for iOS, Android, Web, Windows, and macOS
 
 - **Build Flavors** - Multiple flavor support for development, staging, and production
 
@@ -121,7 +121,7 @@ Now your app is running 🎉
 
 ## Building for the Web 🌐
 
-If your app supports the web, it can be deployed to any static host. A lightweight loading indicator is shown in `web/index.html` until Flutter renders its first frame, so users don't see a blank page while the app starts.
+If your app supports the web, it can be deployed to any static host.
 
 Very Good Core has no `lib/main.dart`, so pass the entry point of the flavor you want to build with `--target`. The output is written to `build/web`, which you can upload to your host.
 
