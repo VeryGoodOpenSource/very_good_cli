@@ -46,6 +46,22 @@ void main() {
     });
   });
 
+  group(TestReporter, () {
+    test('parses its CLI name, and defaults to compact', () {
+      expect(TestReporter.parse('failures-only'), TestReporter.failuresOnly);
+      expect(TestReporter.parse('compact'), TestReporter.compact);
+      expect(TestReporter.parse(null), TestReporter.compact);
+    });
+
+    test('redraws a live line only when it shows progress', () {
+      expect(TestReporter.compact.showsProgress, isTrue);
+      expect(TestReporter.compact.failureLineEnd, isEmpty);
+
+      expect(TestReporter.failuresOnly.showsProgress, isFalse);
+      expect(TestReporter.failuresOnly.failureLineEnd, equals('\n'));
+    });
+  });
+
   group(TestCLIRunner, () {
     setUpAll(() {
       registerFallbackValue(_FakeGeneratorTarget());
@@ -68,11 +84,13 @@ void main() {
         bool recursive = false,
         bool workspace = false,
         List<String> rest = const [],
+        String packageConcurrency = '1',
       }) => TestCLIRunner.validateTarget(
         targetPath: targetDirectory.path,
         recursive: recursive,
         workspace: workspace,
         rest: rest,
+        rawPackageConcurrency: packageConcurrency,
         testType: TestRunType.dart,
         logger: logger,
       );
@@ -87,6 +105,18 @@ void main() {
       test('lets a recursive run go without a pubspec', () {
         expect(validateTarget(recursive: true), isNull);
         verifyNever(() => logger.err(any()));
+      });
+
+      test('rejects a package concurrency that is not a positive integer', () {
+        for (final value in ['0', '-1', 'many']) {
+          expect(
+            validateTarget(packageConcurrency: value),
+            equals(ExitCode.usage.code),
+          );
+        }
+        verify(
+          () => logger.err('--package-concurrency must be a positive integer.'),
+        ).called(3);
       });
 
       test('rejects test targets together with --recursive', () {
@@ -558,6 +588,451 @@ void main() {
           );
         });
 
+        test(
+          'runs packages concurrently and prints in package order',
+          () async {
+            final first = createPackage('first');
+            final second = createPackage('second');
+            final third = createPackage('third');
+            final releases = <String, Completer<void>>{
+              for (final dir in [first, second, third])
+                p.normalize(dir.path): Completer<void>(),
+            };
+
+            Stream<TestEvent> blockingRunner({
+              List<String>? arguments,
+              String? workingDirectory,
+              Map<String, String>? environment,
+              bool runInShell = false,
+            }) async* {
+              startedPackages.add(workingDirectory!);
+              await releases[p.normalize(workingDirectory)]!.future;
+              yield MessageTestEvent(
+                message: 'EXCEPTION in ${p.basename(workingDirectory)}',
+                testID: 1,
+                messageType: 'print',
+                time: 0,
+              );
+              yield const DoneTestEvent(success: true, time: 0);
+              yield const ExitTestEvent(exitCode: 0, time: 0);
+            }
+
+            final run = ProcessOverrides.runZoned(
+              () => TestCLIRunner.test(
+                cwd: first.path,
+                workspace: true,
+                packageConcurrency: 2,
+                logger: logger,
+                testType: TestRunType.dart,
+                overrideTestRunner: blockingRunner,
+                stdout: stdoutLogs.add,
+                stderr: stderrLogs.add,
+              ),
+              runProcess:
+                  (
+                    executable,
+                    arguments, {
+                    workingDirectory,
+                    runInShell = false,
+                  }) async => ProcessResult(
+                    42,
+                    ExitCode.success.code,
+                    jsonEncode({
+                      'packages': [
+                        for (final dir in [first, second, third])
+                          {'name': p.basename(dir.path), 'path': dir.path},
+                      ],
+                    }),
+                    '',
+                  ),
+            );
+
+            // Two packages run at the same time, the third waits for one.
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            expect(startedPackages, hasLength(2));
+
+            // The second finishes first, but is printed after the first.
+            releases[p.normalize(second.path)]!.complete();
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            expect(startedPackages, hasLength(3));
+            releases[p.normalize(third.path)]!.complete();
+            releases[p.normalize(first.path)]!.complete();
+
+            final results = await run;
+            expect(results, equals(List.filled(3, ExitCode.success.code)));
+
+            final running = stdoutLogs
+                .where((line) => line.startsWith('Running'))
+                .toList();
+            expect(running, hasLength(3));
+            expect(running[0], contains('in . ...'));
+            expect(running[1], contains('second'));
+            expect(running[2], contains('third'));
+            expect(
+              stderrLogs.map((line) => line.split(' ').last),
+              equals(['first', 'second', 'third']),
+            );
+          },
+        );
+
+        test('runs the packages of --recursive concurrently', () async {
+          final first = createPackage('first');
+          createPackage('second');
+          final release = Completer<void>();
+
+          Stream<TestEvent> blockingRunner({
+            List<String>? arguments,
+            String? workingDirectory,
+            Map<String, String>? environment,
+            bool runInShell = false,
+          }) async* {
+            startedPackages.add(workingDirectory!);
+            await release.future;
+            yield const DoneTestEvent(success: true, time: 0);
+            yield const ExitTestEvent(exitCode: 0, time: 0);
+          }
+
+          final run = TestCLIRunner.test(
+            cwd: rootDirectory.path,
+            recursive: true,
+            packageConcurrency: 2,
+            logger: logger,
+            testType: TestRunType.dart,
+            overrideTestRunner: blockingRunner,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+          );
+
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          expect(startedPackages, hasLength(2));
+          expect(startedPackages, contains(p.normalize(first.path)));
+
+          release.complete();
+          expect(await run, equals(List.filled(2, ExitCode.success.code)));
+        });
+
+        test('starts the packages with the most test files first when they run '
+            'concurrently', () async {
+          Directory packageWithTests(String name, int count) {
+            final directory = createPackage(name);
+            for (var i = 0; i < count; i++) {
+              File(p.join(directory.path, 'test', 'src', '${i}_test.dart'))
+                  .createSync(recursive: true);
+            }
+            return directory;
+          }
+
+          final small = packageWithTests('small', 1);
+          final untested = createPackage('untested');
+          Directory(p.join(untested.path, 'test')).deleteSync();
+          final large = packageWithTests('large', 3);
+          final medium = packageWithTests('medium', 2);
+          final packages = [small, untested, large, medium];
+          final releases = {
+            for (final dir in packages)
+              p.normalize(dir.path): Completer<void>(),
+          };
+
+          Stream<TestEvent> blockingRunner({
+            List<String>? arguments,
+            String? workingDirectory,
+            Map<String, String>? environment,
+            bool runInShell = false,
+          }) async* {
+            startedPackages.add(p.normalize(workingDirectory!));
+            await releases[p.normalize(workingDirectory)]!.future;
+            yield const DoneTestEvent(success: true, time: 0);
+            yield const ExitTestEvent(exitCode: 0, time: 0);
+          }
+
+          final run = ProcessOverrides.runZoned(
+            () => TestCLIRunner.test(
+              cwd: small.path,
+              workspace: true,
+              packageConcurrency: 2,
+              logger: logger,
+              testType: TestRunType.dart,
+              overrideTestRunner: blockingRunner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            ),
+            runProcess:
+                (
+                  executable,
+                  arguments, {
+                  workingDirectory,
+                  runInShell = false,
+                }) async => ProcessResult(
+                  42,
+                  ExitCode.success.code,
+                  jsonEncode({
+                    'packages': [
+                      for (final dir in packages)
+                        {'name': p.basename(dir.path), 'path': dir.path},
+                    ],
+                  }),
+                  '',
+                ),
+          );
+
+          Future<void> release(Directory package) async {
+            releases[p.normalize(package.path)]!.complete();
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          expect(
+            startedPackages,
+            unorderedEquals([
+              p.normalize(large.path),
+              p.normalize(medium.path),
+            ]),
+          );
+          await release(large);
+          expect(startedPackages.last, equals(p.normalize(small.path)));
+          await release(medium);
+          await release(small);
+          // Without a test directory, a package doesn't reach the runner.
+          expect(startedPackages, hasLength(3));
+
+          await run;
+          expect(
+            stdoutLogs.where((line) => line.startsWith('Running')),
+            equals([
+              'Running "dart test" in . ...\n',
+              for (final name in ['untested', 'large', 'medium'])
+                'Running "dart test" in ${p.join('.', '..', name)} ...\n',
+            ]),
+          );
+        });
+
+        test(
+          'starts the packages in order when they run one at a time',
+          () async {
+            final small = createPackage('small');
+            final large = createPackage('large');
+            File(p.join(large.path, 'test', 'large_test.dart')).createSync();
+
+            await ProcessOverrides.runZoned(
+              () => TestCLIRunner.test(
+                cwd: small.path,
+                workspace: true,
+                logger: logger,
+                testType: TestRunType.dart,
+                overrideTestRunner: runner,
+                stdout: stdoutLogs.add,
+                stderr: stderrLogs.add,
+              ),
+              runProcess:
+                  (
+                    executable,
+                    arguments, {
+                    workingDirectory,
+                    runInShell = false,
+                  }) async => ProcessResult(
+                    42,
+                    ExitCode.success.code,
+                    jsonEncode({
+                      'packages': [
+                        for (final dir in [small, large])
+                          {'name': p.basename(dir.path), 'path': dir.path},
+                      ],
+                    }),
+                    '',
+                  ),
+            );
+
+            expect(
+              startedPackages.map(p.normalize),
+              equals([p.normalize(small.path), p.normalize(large.path)]),
+            );
+          },
+        );
+
+        test('runs a package whose tests cannot be listed', () async {
+          final packages = [createPackage('first'), createPackage('second')];
+          final locked = Directory(p.join(packages.last.path, 'test', 'locked'))
+            ..createSync();
+          Process.runSync('chmod', ['000', locked.path]);
+          addTearDown(() => Process.runSync('chmod', ['755', locked.path]));
+
+          final results = await ProcessOverrides.runZoned(
+            () => TestCLIRunner.test(
+              cwd: packages.first.path,
+              workspace: true,
+              packageConcurrency: 2,
+              logger: logger,
+              testType: TestRunType.dart,
+              overrideTestRunner: runner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            ),
+            runProcess:
+                (
+                  executable,
+                  arguments, {
+                  workingDirectory,
+                  runInShell = false,
+                }) async => ProcessResult(
+                  42,
+                  ExitCode.success.code,
+                  jsonEncode({
+                    'packages': [
+                      for (final dir in packages)
+                        {'name': p.basename(dir.path), 'path': dir.path},
+                    ],
+                  }),
+                  '',
+                ),
+          );
+
+          expect(results, equals(List.filled(2, ExitCode.success.code)));
+        }, skip: Platform.isWindows);
+
+        test('stops starting packages once one fails', () async {
+          createPackage('first');
+          createPackage('second');
+          createPackage('third');
+          var generated = 0;
+          when(
+            () => hooks.preGen(
+              vars: any(named: 'vars'),
+              onVarsChanged: any(named: 'onVarsChanged'),
+              workingDirectory: any(named: 'workingDirectory'),
+            ),
+          ).thenAnswer((_) async {
+            if (generated++ == 0) throw Exception('oops');
+          });
+
+          await expectLater(
+            TestCLIRunner.test(
+              cwd: rootDirectory.path,
+              recursive: true,
+              packageConcurrency: 2,
+              logger: logger,
+              testType: TestRunType.dart,
+              optimizer: TestOptimizer(
+                enabled: true,
+                buildGenerator: generatorBuilder(),
+              ),
+              overrideTestRunner: runner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            ),
+            throwsException,
+          );
+          // The package that was already running finishes, the last one
+          // never starts.
+          expect(startedPackages, hasLength(1));
+        });
+
+        test(
+          'keeps the optimizer quiet when packages run concurrently',
+          () async {
+            createPackage('first');
+            createPackage('second');
+
+            await TestCLIRunner.test(
+              cwd: rootDirectory.path,
+              recursive: true,
+              packageConcurrency: 2,
+              logger: logger,
+              testType: TestRunType.dart,
+              optimizer: TestOptimizer(
+                enabled: true,
+                buildGenerator: generatorBuilder(),
+              ),
+              overrideTestRunner: runner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            );
+
+            expect(startedPackages, hasLength(2));
+            verifyNever(() => logger.progress(any()));
+          },
+        );
+
+        test('shows the packages relative to a working directory that moves '
+            'while the optimizer runs', () async {
+          final first = createPackage('first');
+          final second = createPackage('second');
+          final original = Directory.current;
+          addTearDown(() => Directory.current = original);
+          when(
+            () => hooks.preGen(
+              vars: any(named: 'vars'),
+              onVarsChanged: any(named: 'onVarsChanged'),
+              workingDirectory: any(named: 'workingDirectory'),
+            ),
+          ).thenAnswer((_) async => Directory.current = second.path);
+
+          await ProcessOverrides.runZoned(
+            () => TestCLIRunner.test(
+              cwd: p.relative(first.path),
+              workspace: true,
+              packageConcurrency: 2,
+              logger: logger,
+              testType: TestRunType.dart,
+              optimizer: TestOptimizer(
+                enabled: true,
+                buildGenerator: generatorBuilder(),
+              ),
+              overrideTestRunner: runner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            ),
+            runProcess:
+                (
+                  executable,
+                  arguments, {
+                  workingDirectory,
+                  runInShell = false,
+                }) async => ProcessResult(
+                  42,
+                  ExitCode.success.code,
+                  jsonEncode({
+                    'packages': [
+                      {'name': 'first', 'path': p.relative(first.path)},
+                      {'name': 'second', 'path': p.relative(second.path)},
+                    ],
+                  }),
+                  '',
+                ),
+          );
+
+          expect(
+            stdoutLogs.where((line) => line.startsWith('Running')),
+            equals([
+              'Running "dart test" in . ...\n',
+              'Running "dart test" in ${p.join('.', '..', 'second')} ...\n',
+            ]),
+          );
+        });
+
+        test(
+          'keeps the optimizer progress when only one package runs',
+          () async {
+            createPackage('first');
+
+            await TestCLIRunner.test(
+              cwd: rootDirectory.path,
+              recursive: true,
+              packageConcurrency: 2,
+              logger: logger,
+              testType: TestRunType.dart,
+              optimizer: TestOptimizer(
+                enabled: true,
+                buildGenerator: generatorBuilder(),
+              ),
+              overrideTestRunner: runner,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+            );
+
+            verify(() => logger.progress('Optimizing tests')).called(1);
+          },
+        );
+
         test('fails when the workspace packages cannot be listed', () async {
           final workspaceRoot = createPackage('app');
 
@@ -786,6 +1261,121 @@ void main() {
             contains('All tests passed!'),
           ]),
         );
+      });
+
+      test(
+        'keeps ticking while tests report with the failures-only reporter',
+        () async {
+          final tempDirectory = Directory.systemTemp.createTempSync();
+          addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+          final controller = StreamController<TestEvent>();
+          File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+          Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+          unawaited(
+            TestCLIRunner.test(
+              cwd: tempDirectory.path,
+              logger: logger,
+              stdout: stdoutLogs.add,
+              stderr: stderrLogs.add,
+              testType: TestRunType.flutter,
+              reporter: TestReporter.failuresOnly,
+              forceAnsi: true,
+              overrideTestRunner: testRunner(controller.stream),
+            ),
+          );
+
+          // A test reporting does not stop the ticks.
+          controller.add(
+            const MessageTestEvent(
+              testID: 1,
+              messageType: 'print',
+              message: 'noise',
+              time: 0,
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 1200));
+
+          controller
+            ..add(const DoneTestEvent(success: true, time: 0))
+            ..add(const ExitTestEvent(exitCode: 0, time: 0));
+
+          await Future<void>.delayed(Duration.zero);
+
+          expect(stdoutLogs, contains(endsWith(' ...')));
+          expect(stdoutLogs, isNot(contains(contains('noise'))));
+          expect(stdoutLogs.last, contains('All tests passed!'));
+        },
+      );
+
+      test('stops ticking at the first test event without ANSI output with '
+          'the failures-only reporter', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        final controller = StreamController<TestEvent>();
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+        unawaited(
+          TestCLIRunner.test(
+            cwd: tempDirectory.path,
+            logger: logger,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+            testType: TestRunType.flutter,
+            reporter: TestReporter.failuresOnly,
+            forceAnsi: false,
+            overrideTestRunner: testRunner(controller.stream),
+          ),
+        );
+
+        controller.add(
+          const MessageTestEvent(
+            testID: 1,
+            messageType: 'print',
+            message: 'noise',
+            time: 0,
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+
+        controller
+          ..add(const DoneTestEvent(success: true, time: 0))
+          ..add(const ExitTestEvent(exitCode: 0, time: 0));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(stdoutLogs, isNot(contains(endsWith(' ...'))));
+      });
+
+      test('stops ticking once the summary is printed with the failures-only '
+          'reporter', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        final controller = StreamController<TestEvent>();
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+        unawaited(
+          TestCLIRunner.test(
+            cwd: tempDirectory.path,
+            logger: logger,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+            testType: TestRunType.flutter,
+            reporter: TestReporter.failuresOnly,
+            overrideTestRunner: testRunner(controller.stream),
+          ),
+        );
+
+        controller.add(const DoneTestEvent(success: true, time: 0));
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+        controller.add(const ExitTestEvent(exitCode: 0, time: 0));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(stdoutLogs.last, contains('All tests passed!'));
       });
 
       test('runs tests (passing)', () async {
@@ -1216,6 +1806,116 @@ void main() {
         );
       });
 
+      test('prints what a test prints after it fails with the failures-only '
+          'reporter', () async {
+        final tempDirectory = Directory.systemTemp.createTempSync();
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+
+        MessageTestEvent print(String message) => MessageTestEvent(
+          testID: 1,
+          messageType: 'print',
+          message: message,
+          time: 0,
+        );
+
+        await TestCLIRunner.test(
+          testType: TestRunType.flutter,
+          cwd: tempDirectory.path,
+          reporter: TestReporter.failuresOnly,
+          stdout: stdoutLogs.add,
+          stderr: stderrLogs.add,
+          overrideTestRunner: testRunner(
+            Stream.fromIterable([
+              SuiteTestEvent(
+                suite: TestSuite(
+                  id: 0,
+                  platform: 'vm',
+                  path: p.join(tempDirectory.path, 'test', 'a_test.dart'),
+                ),
+                time: 0,
+              ),
+              TestStartEvent(
+                test: Test(
+                  id: 1,
+                  name: 'a fails',
+                  suiteID: 0,
+                  groupIDs: const [],
+                  metadata: TestMetadata(skip: false),
+                ),
+                time: 0,
+              ),
+              print('before'),
+              const ErrorTestEvent(
+                testID: 1,
+                error: 'error',
+                stackTrace: '',
+                isFailure: true,
+                time: 0,
+              ),
+              print('tearDown'),
+              const TestDoneEvent(
+                testID: 1,
+                result: TestResult.failure,
+                skipped: false,
+                hidden: false,
+                time: 0,
+              ),
+              const DoneTestEvent(success: false, time: 0),
+              const ExitTestEvent(exitCode: 1, time: 0),
+            ]),
+          ),
+          logger: logger,
+        );
+
+        expect(stdoutLogs, contains(contains('before')));
+        expect(stdoutLogs, contains(contains('tearDown')));
+      });
+
+      test('records failing test files relative to the directory the run '
+          'started in', () async {
+        final tempDirectory = Directory(
+          Directory.systemTemp.createTempSync().resolveSymbolicLinksSync(),
+        );
+        addTearDown(() => tempDirectory.deleteSync(recursive: true));
+        final original = Directory.current;
+        addTearDown(() => Directory.current = original);
+
+        File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+        Directory(p.join(tempDirectory.path, 'test')).createSync();
+        final recorder = TestRunRecorder();
+
+        Stream<TestEvent> movingRunner({
+          List<String>? arguments,
+          String? workingDirectory,
+          Map<String, String>? environment,
+          bool runInShell = false,
+        }) async* {
+          // Another package's optimizer hook moves the working directory.
+          Directory.current = tempDirectory;
+          yield* Stream.fromIterable([
+            ...compilationErrorJsonOutput(tempDirectory.path)
+                .map(TestEvent.fromJson),
+            const ExitTestEvent(exitCode: 1, time: 0),
+          ]);
+        }
+
+        final expected = p.relative(p.join(tempDirectory.path, 'test'));
+        await TestRunRecorder.runZoned(
+          () => TestCLIRunner.test(
+            testType: TestRunType.flutter,
+            cwd: tempDirectory.path,
+            overrideTestRunner: movingRunner,
+            logger: logger,
+          ),
+          recorder: recorder,
+        );
+
+        expect(recorder.results.failingTests.single.file, equals(expected));
+      });
+
       test('records a test file that failed to load', () async {
         final tempDirectory = Directory.systemTemp.createTempSync();
         addTearDown(() => tempDirectory.deleteSync(recursive: true));
@@ -1403,6 +2103,42 @@ void main() {
         expect(skippedTests, isNotEmpty);
         expect(recorder.results.skipped, equals(skippedTests.length));
       });
+
+      test(
+        'prints only what failing tests print with the failures-only reporter',
+        () async {
+          final tempDirectory = Directory.systemTemp.createTempSync();
+          addTearDown(() => tempDirectory.deleteSync(recursive: true));
+
+          File(p.join(tempDirectory.path, 'pubspec.yaml')).createSync();
+          Directory(p.join(tempDirectory.path, 'test')).createSync();
+          await TestCLIRunner.test(
+            testType: TestRunType.flutter,
+            cwd: tempDirectory.path,
+            reporter: TestReporter.failuresOnly,
+            stdout: stdoutLogs.add,
+            stderr: stderrLogs.add,
+            overrideTestRunner: testRunner(
+              Stream.fromIterable([
+                ...skipExceptionMessageJsonOutput(tempDirectory.path)
+                    .map(TestEvent.fromJson),
+                const ExitTestEvent(exitCode: 0, time: 0),
+              ]),
+            ),
+            logger: logger,
+          );
+
+          expect(
+            stdoutLogs,
+            equals([
+              'Running "flutter test" in . ...\n',
+              '\x1B[2K\r00:05 +8 -1 ~2: Some tests failed.\n',
+            ]),
+          );
+          expect(stderrLogs, contains(contains('EXCEPTION CAUGHT')));
+          expect(stderrLogs, contains(endsWith('(FAILED)\n')));
+        },
+      );
 
       test('runs tests (noisy)', () async {
         final tempDirectory = Directory.systemTemp.createTempSync();

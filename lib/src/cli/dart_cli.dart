@@ -152,6 +152,8 @@ class Dart {
     int? shardIndex,
     int? totalShards,
     int bundleCount = 1,
+    TestReporter reporter = TestReporter.compact,
+    int packageConcurrency = 1,
   }) {
     return TestCLIRunner.test(
       logger: logger,
@@ -180,6 +182,8 @@ class Dart {
       stdout: stdout,
       stderr: stderr,
       reportOn: reportOn,
+      reporter: reporter,
+      packageConcurrency: packageConcurrency,
     );
   }
 }

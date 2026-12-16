@@ -151,9 +151,15 @@ class TestCLIRunner {
     required bool recursive,
     required bool workspace,
     required List<String> rest,
+    required String rawPackageConcurrency,
     required TestRunType testType,
     required Logger logger,
   }) {
+    if ((int.tryParse(rawPackageConcurrency) ?? 0) < 1) {
+      logger.err('--package-concurrency must be a positive integer.');
+      return ExitCode.usage.code;
+    }
+
     if (recursive && workspace) {
       logger.err('Cannot combine --recursive with --workspace.');
       return ExitCode.usage.code;
@@ -204,9 +210,14 @@ This command should be run from the root of your ${testType.projectKind} project
     void Function(String)? stderr,
     List<String>? reportOn,
     bool checkIgnore = false,
+    TestReporter reporter = TestReporter.compact,
+    int packageConcurrency = 1,
     @visibleForTesting VeryGoodTestRunner? overrideTestRunner,
   }) async {
-    final initialCwd = cwd;
+    final initialCwd = _absolutePath(cwd);
+    // Taken now: the optimizer's hook moves the working directory while other
+    // packages run.
+    final reportRoot = p.current;
 
     final testRunner = overrideTestRunner ?? testType.runner;
 
@@ -220,9 +231,15 @@ This command should be run from the root of your ${testType.projectKind} project
       checkIgnore: checkIgnore,
     );
 
-    Future<int> testPackage(String cwd) => _testPackage(
+    Future<int> testPackage(
+      String cwd, {
+      required Logger logger,
+      void Function(String)? out,
+      void Function(String)? err,
+    }) => _testPackage(
       cwd: cwd,
       initialCwd: initialCwd,
+      reportRoot: reportRoot,
       logger: logger,
       testType: testType,
       testRunner: testRunner,
@@ -231,33 +248,55 @@ This command should be run from the root of your ${testType.projectKind} project
       randomSeed: randomSeed,
       forceAnsi: forceAnsi,
       arguments: arguments,
-      stdout: stdout,
-      stderr: stderr,
+      stdout: out ?? stdout,
+      stderr: err ?? stderr,
+      reporter: reporter,
     );
 
-    if (workspace) {
-      final packages = await Dart.workspacePackages(logger: logger, cwd: cwd);
-      // The workspace root contains every other package.
-      final root = minBy(packages, (package) => p.split(package).length);
-      final testCache = TestCacheStore.ofWorkspace(root ?? cwd);
-      return await _runSequentially(
-        packages,
-        cmd: (package) =>
-            testCache.run(package, testType, () => testPackage(package)),
+    if (!workspace && !recursive) {
+      return await _runCommand<int>(
+        cmd: (cwd) => testPackage(cwd, logger: logger),
+        cwd: cwd,
+        ignore: ignore,
+        recursive: false,
       );
     }
 
-    return await _runCommand<int>(
-      cmd: testPackage,
-      cwd: cwd,
-      ignore: ignore,
-      recursive: recursive,
+    final packages = workspace
+        ? await Dart.workspacePackages(logger: logger, cwd: cwd)
+        : _pubspecDirectories(cwd: cwd, ignore: ignore);
+    final directories = [
+      for (final package in packages) _absolutePath(package),
+    ];
+    // The workspace root contains every other package.
+    final testCache = workspace
+        ? TestCacheStore.ofWorkspace(
+            minBy(directories, (package) => p.split(package).length) ?? cwd,
+          )
+        : null;
+
+    // Packages that run at the same time can't share the progress line.
+    final packageLogger = min(packageConcurrency, directories.length) > 1
+        ? Logger(level: Level.quiet)
+        : logger;
+
+    return await _runConcurrently(
+      directories,
+      limit: packageConcurrency,
+      stdout: stdout,
+      stderr: stderr,
+      cmd: (cwd, {required out, required err}) {
+        Future<int> run() =>
+            testPackage(cwd, logger: packageLogger, out: out, err: err);
+        return testCache?.run(cwd, testType, run) ?? run();
+      },
     );
   }
 
   static Future<int> _testPackage({
     required String cwd,
     required String initialCwd,
+    required String reportRoot,
     required Logger logger,
     required TestRunType testType,
     required VeryGoodTestRunner testRunner,
@@ -268,11 +307,12 @@ This command should be run from the root of your ${testType.projectKind} project
     required List<String>? arguments,
     required void Function(String)? stdout,
     required void Function(String)? stderr,
+    required TestReporter reporter,
   }) async {
     await coverageReport.clean();
 
     void noop(String? _) {}
-    final workingDirectory = Directory(p.normalize(cwd)).absolute.path;
+    final workingDirectory = _absolutePath(cwd);
     final path = _displayPath(workingDirectory, from: initialCwd);
 
     stdout?.call('Running "${testType.name} test" in $path ...\n');
@@ -301,11 +341,13 @@ This command should be run from the root of your ${testType.projectKind} project
       return ExitCode.success.code;
     }
 
-    final reporter = _TestEventReporter(
+    final eventReporter = _TestEventReporter(
       stdout: stdout ?? noop,
       stderr: stderr ?? noop,
       optimization: optimization,
       cwd: cwd,
+      reporter: reporter,
+      reportRoot: reportRoot,
     );
 
     return await _overrideAnsiOutput(
@@ -314,7 +356,7 @@ This command should be run from the root of your ${testType.projectKind} project
           _testCommand(
             cwd: cwd,
             testRunner: testRunner,
-            reporter: reporter,
+            reporter: eventReporter,
             optimization: optimization,
             arguments: [
               ...coverageReport.collectArguments,
@@ -328,20 +370,23 @@ This command should be run from the root of your ${testType.projectKind} project
             stdout: stdout ?? noop,
             stderr: stderr ?? noop,
           ).whenComplete(() async {
-            TestRunRecorder.current?.recordPackage(reporter.results);
+            TestRunRecorder.current?.recordPackage(eventReporter.results);
             await optimization.cleanUp();
-            if (reporter.exitedWithoutRunningAnyTest &&
+            if (eventReporter.exitedWithoutRunningAnyTest &&
                 optimization.shardIndex != null) {
               await coverageReport.writeEmpty();
               return;
             }
             await coverageReport.finalize(
-              reportExpected: reporter.exitedSuccessfully,
+              reportExpected: eventReporter.exitedSuccessfully,
               stdout: stdout,
             );
           }),
     );
   }
+
+  static String _absolutePath(String path) =>
+      Directory(p.normalize(path)).absolute.path;
 
   static String _displayPath(String workingDirectory, {required String from}) {
     final relativePath = p.relative(workingDirectory, from: from);
@@ -409,6 +454,103 @@ This command should be run from the root of your ${testType.projectKind} project
   }
 }
 
+/// Runs [cmd] on the package [directories], at most [limit] at a time.
+///
+/// When more than one runs at a time, packages with the most test files start
+/// first. Results and output keep the order of [directories]: the first
+/// unfinished package streams its output, the ones after it hold theirs back.
+Future<List<int>> _runConcurrently(
+  List<String> directories, {
+  required int limit,
+  required void Function(String)? stdout,
+  required void Function(String)? stderr,
+  required Future<int> Function(
+    String cwd, {
+    required void Function(String) out,
+    required void Function(String) err,
+  })
+  cmd,
+}) async {
+  final output = _OrderedOutput(directories.length, stdout, stderr);
+  final results = List<int?>.filled(directories.length, null);
+  final starts = List.generate(directories.length, (index) => index);
+  if (limit > 1) {
+    final sizes = directories.map(_testFileCount).toList();
+    mergeSort(starts, compare: (a, b) => sizes[b].compareTo(sizes[a]));
+  }
+  var next = 0;
+  var failed = false;
+
+  Future<void> worker() async {
+    // A signal is sticky: stop starting packages, as [_runSequentially] does.
+    while (!failed &&
+        !(ProcessSignalOverrides.current?.isSigintEmitted ?? false) &&
+        next < directories.length) {
+      final index = starts[next++];
+      try {
+        results[index] = await cmd(
+          directories[index],
+          out: (text) => output.write(index, text),
+          err: (text) => output.write(index, text, isError: true),
+        ).whenComplete(() => output.finish(index));
+      } catch (_) {
+        failed = true;
+        rethrow;
+      }
+    }
+  }
+
+  await Future.wait([
+    for (var i = 0; i < min(limit, directories.length); i++) worker(),
+  ]);
+  return results.nonNulls.toList();
+}
+
+/// The number of test files in the package at [directory], or 0 when they
+/// can't be listed: the count only decides which packages start first.
+int _testFileCount(String directory) {
+  try {
+    return Directory(p.join(directory, 'test'))
+        .listSync(recursive: true)
+        .where((entity) => entity.path.endsWith('_test.dart'))
+        .length;
+  } on FileSystemException {
+    return 0;
+  }
+}
+
+/// Orders the output of packages that run at the same time.
+class _OrderedOutput(
+  final int count,
+  final void Function(String)? _stdout,
+  final void Function(String)? _stderr,
+) {
+  late final List<List<void Function()>> _held = List.generate(
+    count,
+    (_) => [],
+  );
+  late final List<bool> _done = List.filled(count, false);
+  var _head = 0;
+
+  void write(int index, String text, {bool isError = false}) {
+    void emit() => (isError ? _stderr : _stdout)?.call(text);
+    if (index == _head) {
+      emit();
+    } else {
+      _held[index].add(emit);
+    }
+  }
+
+  void finish(int index) {
+    _done[index] = true;
+    while (_done[_head] && _head < _held.length - 1) {
+      _held[++_head]
+        ..forEach((emit) => emit())
+        ..clear();
+    }
+  }
+}
+
 const _noTestsRanExitCode = 79;
 
 Future<int> _testCommand({
@@ -440,6 +582,7 @@ Future<int> _testCommand({
 
   sigintWatchSubscription = sigintWatch.listen((_) async {
     await optimization.cleanUp();
+    await timerSubscription.cancel();
     await subscription.cancel();
     await sigintWatchSubscription.cancel();
     return completer.complete(ExitCode.success.code);
@@ -459,10 +602,18 @@ Future<int> _testCommand({
         runInShell: true,
       ).listen(
         (event) {
-          if (event.shouldCancelTimer()) unawaited(timerSubscription.cancel());
+          // Without progress, the ticks show that the run is alive until the
+          // summary is printed. Without ANSI they can't redraw in place, so
+          // they would pile up on one line of the log.
+          final ticksUntilDone = !reporter.showsProgress && ansiOutputEnabled;
+          if (event is DoneTestEvent ||
+              (!ticksUntilDone && event.shouldCancelTimer())) {
+            unawaited(timerSubscription.cancel());
+          }
           reporter.report(event);
 
           if (event is! ExitTestEvent || completer.isCompleted) return;
+          unawaited(timerSubscription.cancel());
           unawaited(subscription.cancel());
           unawaited(sigintWatchSubscription.cancel());
           completer.complete(_exitCodeOfEvent(event, optimization));

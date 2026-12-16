@@ -291,6 +291,8 @@ typedef FlutterTestCommand = Future<List<int>> Function({
   int? shardIndex,
   int? totalShards,
   int bundleCount,
+  TestReporter reporter,
+  int packageConcurrency,
 });
 
 /// {@template test_command}
@@ -319,6 +321,23 @@ class TestCommand({
         'workspace',
         help: 'Run tests for every package of the Pub workspace.',
         negatable: false,
+      )
+      ..addOption(
+        'reporter',
+        defaultsTo: TestReporter.compact.cliName,
+        allowed: [for (final reporter in TestReporter.values) reporter.cliName],
+        allowedHelp: {
+          for (final reporter in TestReporter.values)
+            reporter.cliName: reporter.description,
+        },
+        help: 'How to print the test results.',
+      )
+      ..addOption(
+        'package-concurrency',
+        defaultsTo: '1',
+        help:
+            'The number of packages tested at the same time, with '
+            '--workspace or --recursive.',
       )
       ..addFlag(
         'optimization',
@@ -512,12 +531,15 @@ class TestCommand({
     final targetPath = path.normalize(Directory.current.absolute.path);
     final recursive = _argResults['recursive'] as bool;
     final workspace = _argResults['workspace'] as bool;
+    final reporter = TestReporter.parse(_argResults['reporter'] as String?);
+    final rawPackageConcurrency = _argResults['package-concurrency'] as String;
 
     final targetError = TestCLIRunner.validateTarget(
       targetPath: targetPath,
       recursive: recursive,
       workspace: workspace,
       rest: _argResults.rest,
+      rawPackageConcurrency: rawPackageConcurrency,
       testType: TestRunType.flutter,
       logger: _logger,
     );
@@ -543,13 +565,21 @@ class TestCommand({
       return ExitCode.usage.code;
     }
 
-    return await _runTests(options, recursive: recursive, workspace: workspace);
+    return await _runTests(
+      options,
+      recursive: recursive,
+      workspace: workspace,
+      reporter: reporter,
+      packageConcurrency: int.parse(rawPackageConcurrency),
+    );
   }
 
   Future<int> _runTests(
     FlutterTestOptions options, {
     required bool recursive,
     required bool workspace,
+    required TestReporter reporter,
+    required int packageConcurrency,
   }) {
     return TestCLIRunner.exitCodeOf(
       () => _flutterTest(
@@ -571,6 +601,8 @@ class TestCommand({
         shardIndex: int.tryParse(options.shardIndex ?? ''),
         totalShards: int.tryParse(options.totalShards ?? ''),
         bundleCount: int.tryParse(options.concurrency) ?? 1,
+        reporter: reporter,
+        packageConcurrency: packageConcurrency,
         arguments: options._runnerArguments,
       ),
       logger: _logger,
