@@ -16,12 +16,20 @@ very_good test [arguments]
     --coverage                        Whether to collect coverage information.
 -r, --recursive                       Run tests recursively for all nested packages.
     --workspace                       Run tests for every package of the Pub workspace.
+    --reporter                        How to print the test results.
+
+          [compact] (default)         A single line, updated continuously.
+          [failures-only]             Only the failing tests, with no output for the passing ones.
+
+    --package-concurrency             The number of packages tested at the same time, with --workspace or --recursive.
+                                      (defaults to "1")
+    --ignore                          Exclude packages from testing, with --workspace or --recursive.
     --[no-]optimization               Whether to apply optimizations for test performance.
                                       Automatically disabled when --platform is specified.
                                       Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.
                                       (defaults to on)
     --exclude-optimization=<glob>     A glob which will be used to exclude matching test files from the optimized bundle (e.g. 'test/integration'). Excluded files still run, as their own test suites. Can be passed multiple times.
--j, --concurrency                     The number of concurrent test suites run.
+-j, --concurrency                     The number of concurrent test suites run. With optimization on, the tests are also split into this many bundles.
                                       (defaults to "4")
 -t, --tags                            Run only tests associated with the specified tags.
     --exclude-coverage                One or more space-separated globs, relative to the package root, which will be used to exclude files that match from the coverage (e.g. '**/*.g.dart **/*.freezed.dart').
@@ -76,6 +84,28 @@ very_good test --workspace
 
 `--workspace` cannot be combined with `--recursive`, and cannot target specific test files.
 
+The packages of a workspace share their compiled tests through `.dart_tool/very_good_cli/test_cache` at the workspace root. A package without compiled tests of its own starts from another package's, instead of compiling every dependency from scratch.
+
+### Testing packages concurrently
+
+With `--workspace` or `--recursive`, `--package-concurrency` tests several packages at the same time. Each package's output is printed in one piece: one running package shows its output live, and packages that finish meanwhile are printed as soon as it's done, in the order they finished.
+
+```sh
+# Test up to 3 packages of the Pub workspace at the same time
+very_good test --workspace --package-concurrency 3
+```
+
+Each package still runs up to `--concurrency` test suites at the same time, so the two values multiply.
+
+The packages with the most test files start first, so a large package doesn't start last and keep the run going after the others are done.
+
+To leave packages out of a `--workspace` or `--recursive` run, pass `--ignore` with a directory name or a glob of the package path, relative to the current directory. Packages inside an ignored directory are left out too. It can be passed multiple times.
+
+```sh
+# Test every package of the workspace except the example apps
+very_good test --workspace --ignore example
+```
+
 ### Machine-readable test reports
 
 If you need a machine-readable summary of your test results (for example to feed a CI tool or convert to JUnit XML), use `--file-reporter`. It maps directly to the `--file-reporter` flag from `flutter test` and `dart test`, and writes the report to a file instead of stdout — so it stays compatible with `very_good test`'s optimization and progress rendering.
@@ -86,7 +116,7 @@ very_good test --coverage --file-reporter json:reports/tests.json
 ```
 
 :::info
-`--reporter` and `--machine` are intentionally not exposed: they replace stdout with a machine-readable stream, which prevents `very_good test` from rendering progress and picking up failures. `--file-reporter` gives you the same machine-readable content without that trade-off.
+`--reporter` picks how `very_good test` prints the results (`compact` or `failures-only`), not the runner's reporter. `--machine` is intentionally not exposed: it replaces stdout with a machine-readable stream, which prevents `very_good test` from rendering progress and picking up failures. `--file-reporter` gives you the same machine-readable content without that trade-off.
 :::
 
 :::tip

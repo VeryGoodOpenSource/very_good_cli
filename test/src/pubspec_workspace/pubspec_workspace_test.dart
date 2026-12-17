@@ -1322,6 +1322,71 @@ environment:
         );
       });
 
+      test('falls back when pubspec.yaml has non-string keys', () {
+        writePubspec(tempDirectory, '.', '''
+1: value
+name: app
+environment:
+  sdk: ^3.11.0
+''');
+        File(path.join(tempDirectory.path, 'pubspec_overrides.yaml'))
+            .writeAsStringSync('''
+resolution: workspace
+''');
+
+        expect(
+          PubspecWorkspace.declaresWorkspaceResolution(tempDirectory),
+          isFalse,
+        );
+      });
+
+      test('falls back when pubspec.yaml has a field of the wrong type', () {
+        writePubspec(tempDirectory, '.', '''
+name: 1
+environment:
+  sdk: ^3.11.0
+''');
+        File(path.join(tempDirectory.path, 'pubspec_overrides.yaml'))
+            .writeAsStringSync('''
+resolution: workspace
+''');
+
+        expect(
+          PubspecWorkspace.declaresWorkspaceResolution(tempDirectory),
+          isFalse,
+        );
+      });
+
+      test('falls back when pubspec.yaml is not valid UTF-8', () {
+        File(path.join(tempDirectory.path, 'pubspec.yaml'))
+            .writeAsBytesSync(const [0xff, 0xfe, 0x00]);
+        File(path.join(tempDirectory.path, 'pubspec_overrides.yaml'))
+            .writeAsStringSync('''
+resolution: workspace
+''');
+
+        expect(
+          PubspecWorkspace.declaresWorkspaceResolution(tempDirectory),
+          isFalse,
+        );
+      });
+
+      test('falls back when pubspec_overrides.yaml is not valid UTF-8', () {
+        writePubspec(tempDirectory, '.', '''
+name: app
+resolution: workspace
+environment:
+  sdk: ^3.11.0
+''');
+        File(path.join(tempDirectory.path, 'pubspec_overrides.yaml'))
+            .writeAsBytesSync(const [0xff, 0xfe, 0x00]);
+
+        expect(
+          PubspecWorkspace.declaresWorkspaceResolution(tempDirectory),
+          isTrue,
+        );
+      });
+
       test(
         'returns true when pubspec_overrides.yaml sets resolution: workspace',
         () {
