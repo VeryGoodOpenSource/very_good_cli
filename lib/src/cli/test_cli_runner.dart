@@ -479,8 +479,7 @@ This command should be run from the root of your ${testType.projectKind} project
 /// Runs [cmd] on the package [directories], at most [limit] at a time.
 ///
 /// When more than one runs at a time, packages with the most test files start
-/// first. Results and output keep the order of [directories]: the first
-/// unfinished package streams its output, the ones after it hold theirs back.
+/// first. Results come back in start order.
 Future<List<int>> _runConcurrently(
   List<String> directories, {
   required int limit,
@@ -493,13 +492,13 @@ Future<List<int>> _runConcurrently(
   })
   cmd,
 }) async {
-  final output = _OrderedOutput(directories.length, stdout, stderr);
-  final results = List<int?>.filled(directories.length, null);
-  final starts = List.generate(directories.length, (index) => index);
+  final ordered = [...directories];
   if (limit > 1) {
-    final sizes = directories.map(_testFileCount).toList();
-    mergeSort(starts, compare: (a, b) => sizes[b].compareTo(sizes[a]));
+    final sizes = {for (final path in directories) path: _testFileCount(path)};
+    mergeSort(ordered, compare: (a, b) => sizes[b]!.compareTo(sizes[a]!));
   }
+  final output = _OrderedOutput(ordered.length, stdout, stderr);
+  final results = List<int?>.filled(ordered.length, null);
   var next = 0;
   var failed = false;
 
@@ -507,11 +506,12 @@ Future<List<int>> _runConcurrently(
     // A signal is sticky: stop starting packages, as [_runSequentially] does.
     while (!failed &&
         !(ProcessSignalOverrides.current?.isSigintEmitted ?? false) &&
-        next < directories.length) {
-      final index = starts[next++];
+        next < ordered.length) {
+      final index = next++;
+      output.start(index);
       try {
         results[index] = await cmd(
-          directories[index],
+          ordered[index],
           out: (text) => output.write(index, text),
           err: (text) => output.write(index, text, isError: true),
         ).whenComplete(() => output.finish(index));
@@ -523,7 +523,7 @@ Future<List<int>> _runConcurrently(
   }
 
   await Future.wait([
-    for (var i = 0; i < min(limit, directories.length); i++) worker(),
+    for (var i = 0; i < min(limit, ordered.length); i++) worker(),
   ]);
   return results.nonNulls.toList();
 }
@@ -541,7 +541,7 @@ int _testFileCount(String directory) {
   }
 }
 
-/// Orders the output of packages that run at the same time.
+/// Streams one running package and prints the others once it finishes.
 class _OrderedOutput(
   final int count,
   final void Function(String)? _stdout,
@@ -551,12 +551,18 @@ class _OrderedOutput(
     count,
     (_) => [],
   );
-  late final List<bool> _done = List.filled(count, false);
-  var _head = 0;
+  final _running = <int>[];
+  final _finished = <int>[];
+  int? _live;
+
+  void start(int index) {
+    _running.add(index);
+    _live ??= index;
+  }
 
   void write(int index, String text, {bool isError = false}) {
     void emit() => (isError ? _stderr : _stdout)?.call(text);
-    if (index == _head) {
+    if (index == _live) {
       emit();
     } else {
       _held[index].add(emit);
@@ -564,13 +570,20 @@ class _OrderedOutput(
   }
 
   void finish(int index) {
-    _done[index] = true;
-    while (_done[_head] && _head < _held.length - 1) {
-      _held[++_head]
-        ..forEach((emit) => emit())
-        ..clear();
+    _running.remove(index);
+    if (index != _live) {
+      _finished.add(index);
+      return;
     }
+    _finished.forEach(_release);
+    _finished.clear();
+    _live = _running.firstOrNull;
+    if (_live case final live?) _release(live);
   }
+
+  void _release(int index) => _held[index]
+    ..forEach((emit) => emit())
+    ..clear();
 }
 
 const _noTestsRanExitCode = 79;
