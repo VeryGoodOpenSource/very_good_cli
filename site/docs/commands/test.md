@@ -88,7 +88,7 @@ The packages of a workspace share their compiled tests through `.dart_tool/very_
 
 ### Testing packages concurrently
 
-With `--workspace` or `--recursive`, `--package-concurrency` tests several packages at the same time. The output keeps the order of the packages, as in a run that tests them one at a time.
+With `--workspace` or `--recursive`, `--package-concurrency` tests several packages at the same time. Each package's output is printed in one piece: one running package shows its output live, and packages that finish meanwhile are printed as soon as it's done, in the order they finished.
 
 ```sh
 # Test up to 3 packages of the Pub workspace at the same time
