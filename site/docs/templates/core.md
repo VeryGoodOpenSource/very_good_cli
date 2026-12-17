@@ -14,7 +14,7 @@ We liked the [starter app][counter_app_link] provided by the `flutter create` co
 
 ## App Features ✨
 
-- **Multi-Platform Support** - Support for iOS, Android, Web, Windows, macOS, and Linux
+- **Multi-Platform Support** - Support for iOS, Android, Web, Windows, and macOS
 
 - **Build Flavors** - Multiple flavor support for development, staging, and production
 
@@ -66,6 +66,18 @@ very_good create flutter_app my_app --application-id "com.custom.app.id"
 very_good create flutter_app . --desc "My new Flutter app"
 ```
 
+### Choosing Platforms 🖥️
+
+By default, the generated app supports Android, iOS, macOS, Web, and Windows. Use the `--platforms` flag to only generate the platforms you need. The allowed values are `android`, `ios`, `macos`, `web`, and `windows`.
+
+```sh
+# Create a new Flutter app named my_app that only supports the web
+very_good create flutter_app my_app --desc "My new Flutter app" --platforms web
+
+# Create a new Flutter app named my_app that only supports Android and iOS
+very_good create flutter_app my_app --desc "My new Flutter app" --platforms android,ios
+```
+
 ### Running the Project ⚡
 
 Once you have finished running `very_good create` with the project directory of your choice, you can change directories into the new project directory and install the dependencies.
@@ -106,6 +118,38 @@ Flavors are only supported on iOS, Android, Web, and Windows.
 :::
 
 Now your app is running 🎉
+
+## Building for the Web 🌐
+
+If your app supports the web, it can be deployed to any static host.
+
+Very Good Core has no `lib/main.dart`, so pass the entry point of the flavor you want to build with `--target`. The output is written to `build/web`, which you can upload to your host.
+
+```sh
+flutter build web --target lib/main_production.dart
+```
+
+The options below help a web build run wherever it is served.
+
+### Serving from a Path
+
+If your app is served from a path other than the root of the domain (for example `https://example.com/my_app/`), set the base href to that path when building:
+
+```sh
+flutter build web --target lib/main_production.dart --base-href "/my_app/"
+```
+
+The value must start and end with a slash `/`.
+
+### Creating a Self-Contained Build
+
+By default, Flutter loads `CanvasKit` and other resources from Google's CDN. If your host can't reach that CDN, or you want a build that serves everything from your own domain, opt out of the CDN:
+
+```sh
+flutter build web --target lib/main_production.dart --no-web-resources-cdn
+```
+
+See the [Flutter web build documentation][flutter_build_web_link] for the full list of options.
 
 ## Project Structure and Architecture 🏗️
 
@@ -353,6 +397,7 @@ If you prefer to replace the icons by hand, follow the steps below for each plat
 [core_devices]: /img/core_devices.png
 [counter_app_link]: https://github.com/flutter/flutter/blob/master/packages/flutter_tools/templates/app/lib/main.dart.tmpl
 [firebase_analytics_link]: https://firebase.google.com/products/analytics
+[flutter_build_web_link]: https://docs.flutter.dev/platform-integration/web/building
 [flutter_install_link]: https://docs.flutter.dev/get-started/install
 [flutter_internationalization]: https://docs.flutter.dev/development/accessibility-and-localization/internationalization
 [flutter_launcher_icons_pub]: https://pub.dev/packages/flutter_launcher_icons
