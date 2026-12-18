@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.9.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/v1.8.0...v1.9.0) (2026-12-18)
+
+
+### Features
+
+* bump template bundles ([#1882](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1882)) ([288c849](https://github.com/VeryGoodOpenSource/very_good_cli/commit/288c84930af71fdab33d499b7c97f17ac5d34697))
+* **test:** add --ignore to leave packages out of --workspace and --recursive runs ([#1865](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1865)) ([5ccc206](https://github.com/VeryGoodOpenSource/very_good_cli/commit/5ccc206e86a0cb8d2479be5cc4d9d5af79052988))
+* **test:** add --reporter failures-only ([#1863](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1863)) ([f83255d](https://github.com/VeryGoodOpenSource/very_good_cli/commit/f83255df07e3c9e43d4d9f2bd94f330f4bc90fb7))
+
+
+### Bug Fixes
+
+* catch only the errors malformed pubspecs throw ([#1877](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1877)) ([1bb93ef](https://github.com/VeryGoodOpenSource/very_good_cli/commit/1bb93ef6a59b5bbd25926378e22930c44bef54ff))
+* don't crash when test start or suite events are missing ([#1849](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1849)) ([7859860](https://github.com/VeryGoodOpenSource/very_good_cli/commit/7859860e4e623fa666615336805fa2c83d8d0e86))
+* report pubspec.lock entries that cannot be parsed instead of skipping them ([#1858](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1858)) ([2b502b1](https://github.com/VeryGoodOpenSource/very_good_cli/commit/2b502b16ce855af0ed53f57653b74af52fc48197))
+* **test:** stream the output of packages that run at the same time ([#1889](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1889)) ([d547e04](https://github.com/VeryGoodOpenSource/very_good_cli/commit/d547e0430fc8108b31d41b246a4d99532c435343))
+* **test:** update very_good_test_runner to 0.6.0 ([#1868](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1868)) ([8a09c5c](https://github.com/VeryGoodOpenSource/very_good_cli/commit/8a09c5cf151618e6ef043a413cd5a7a250ca8ec3))
+
+
+### Refactors
+
+* delete the comments of the repository ([#1857](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1857)) ([4c8c1fc](https://github.com/VeryGoodOpenSource/very_good_cli/commit/4c8c1fc4eee21b26998a1b779ece78804437d901))
+* make the TestEvent extension unnamed ([#1872](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1872)) ([5cc7a78](https://github.com/VeryGoodOpenSource/very_good_cli/commit/5cc7a780c90d266b0bbf7efaa32baf9abd5de068))
+
+
+### Miscellaneous Chores
+
+* **site:** 1.4.0 ([#1833](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1833)) ([2f0241a](https://github.com/VeryGoodOpenSource/very_good_cli/commit/2f0241ac0f5845dd68f2675f46cecce9f2d06576))
+
 ## [1.8.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/v1.7.0...v1.8.0) (2026-12-07)
 
 
