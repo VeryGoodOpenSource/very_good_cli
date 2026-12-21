@@ -18,6 +18,7 @@ jobs:
         uses: dart-lang/setup-dart@v1.9.0
         with:
           sdk: "3.14.0"
+          cache: false
       - name: 📦 Install Dependencies
         run: dart pub get
       - name: 📢 Publish
