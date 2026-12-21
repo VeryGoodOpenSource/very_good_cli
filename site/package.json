@@ -32,13 +32,13 @@
     "@docusaurus/tsconfig": "3.10.2",
     "@docusaurus/types": "^3.10.2",
     "@eslint/js": "^10.0.1",
-    "@types/react": "^19.3.3",
-    "eslint": "^10.16.0",
-    "eslint-plugin-jest": "^29.17.5",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "eslint-plugin-jest": "^29.18.2",
     "globals": "^17.15.0",
     "jest": "^30.5.2",
-    "prettier": "^3.10.2",
-    "typescript": "^7.0.2"
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
   },
   "browserslist": {
     "production": [
