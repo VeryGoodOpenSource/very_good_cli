@@ -383,6 +383,35 @@ Run "runner help" to see global options.''';
           ).called(1);
         });
 
+        test('reports a clear error and exits non-zero when post-generation '
+            'setup fails', () async {
+          when(() => template.onGenerateComplete(any(), any())).thenThrow(
+            const ProcessException(
+              'flutter',
+              ['pub', 'get', '--no-example'],
+              'version solving failed',
+              1,
+            ),
+          );
+
+          final result = await runner.run([
+            'create_subcommand',
+            'test_project',
+          ]);
+
+          expect(result, equals(ExitCode.software.code));
+          verify(
+            () => logger.err(
+              any(
+                that: allOf(
+                  contains('post-generation setup did not complete'),
+                  contains('version solving failed'),
+                ),
+              ),
+            ),
+          ).called(1);
+        });
+
         group('validates project name', () {
           test(
             'throws UsageException when project-name contains "/"',
