@@ -1,6 +1,3 @@
-// Expected usage of the plugin will need to be adjacent strings due to format.
-// ignore_for_file: no_adjacent_strings_in_list
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -1807,15 +1804,21 @@ void main() {
         expect(
           stderrLogs,
           equals([
-            '\x1B[2K\rExpected: <1>\n'
-                '  Actual: <0>\n',
-            '''\x1B[2K\rpackage:test_api                                    expect\n'''
-                'package:flutter_test/src/widget_tester.dart 455:16  expect\n'
-                'test/counter/cubit/counter_cubit_test.dart 16:7     main.<fn>.<fn>\n',
+            '''
+\x1B[2K\rExpected: <1>
+  Actual: <0>
+''',
+            '''
+\x1B[2K\rpackage:test_api                                    expect
+package:flutter_test/src/widget_tester.dart 455:16  expect
+test/counter/cubit/counter_cubit_test.dart 16:7     main.<fn>.<fn>
+''',
             '\x1B[2K\rCounterCubit initial state is 0 ${tempDirectory.path}/test/counter/cubit/counter_cubit_test.dart (FAILED)',
-            '\x1B[2K\rFailing Tests:\n'
-                '\x1B[2K\r - $testPath \n'
-                '\x1B[2K\r \t- [FAILED] CounterCubit initial state is 0\n',
+            '''
+\x1B[2K\rFailing Tests:
+\x1B[2K\r - $testPath\x20
+\x1B[2K\r \t- [FAILED] CounterCubit initial state is 0
+''',
           ]),
         );
       });
@@ -2001,9 +2004,11 @@ void main() {
           equals([
             '\x1B[2K\roops',
             '\x1B[2K\rUnknown test (id: 8) $testDirectory (FAILED)',
-            '\x1B[2K\rFailing Tests:\n'
-                '\x1B[2K\r - test \n'
-                '\x1B[2K\r \t- [FAILED] Unknown test (id: 8)\n',
+            '''
+\x1B[2K\rFailing Tests:
+\x1B[2K\r - test\x20
+\x1B[2K\r \t- [FAILED] Unknown test (id: 8)
+''',
           ]),
         );
         expect(recorder.results.passed, equals(1));
@@ -2485,28 +2490,31 @@ void main() {
         expect(
           stderrLogs,
           equals([
-            '''\x1B[2K\r══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════\n'''
-                'The following _Exception was thrown running a test:\n'
-                'Exception: oops\n'
-                '\n'
-                'When the exception was thrown, this was the stack:\n'
-                '#0      main.<anonymous closure>.<anonymous closure> (file://${tempDirectory.path}/test/app/view/app_test.dart:15:7)\n'
-                '#1      main.<anonymous closure>.<anonymous closure> (file://${tempDirectory.path}/test/app/view/app_test.dart:14:40)\n'
-                '#2      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:170:29)\n'
-                '<asynchronous suspension>\n'
-                '<asynchronous suspension>\n'
-                '(elided one frame from package:stack_trace)\n'
-                '\n'
-                'The test description was:\n'
-                '  renders CounterPage\n'
-                '''════════════════════════════════════════════════════════════════════════════════════════════════════''',
-            '\x1B[2K\rTest failed. See exception logs above.\n'
-                'The test description was: renders CounterPage',
+            '''
+\x1B[2K\r══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following _Exception was thrown running a test:
+Exception: oops
+
+When the exception was thrown, this was the stack:
+#0      main.<anonymous closure>.<anonymous closure> (file://${tempDirectory.path}/test/app/view/app_test.dart:15:7)
+#1      main.<anonymous closure>.<anonymous closure> (file://${tempDirectory.path}/test/app/view/app_test.dart:14:40)
+#2      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:170:29)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+The test description was:
+  renders CounterPage
+════════════════════════════════════════════════════════════════════════════════════════════════════''',
+            '''
+\x1B[2K\rTest failed. See exception logs above.
+The test description was: renders CounterPage''',
             '\x1B[2K\rApp renders CounterPage ${tempDirectory.path}/test/app/view/app_test.dart (FAILED)',
-            '\x1B[2K\rFailing Tests:\n'
-                '\x1B[2K\r - '
-                '${p.join('test', 'app', 'view', 'app_test.dart')} \n'
-                '\x1B[2K\r \t- [ERROR] App renders CounterPage\n',
+            '''
+\x1B[2K\rFailing Tests:
+\x1B[2K\r - ${p.join('test', 'app', 'view', 'app_test.dart')}\x20
+\x1B[2K\r \t- [ERROR] App renders CounterPage
+''',
           ]),
         );
       });
@@ -2602,10 +2610,11 @@ void main() {
           equals([
             '\x1B[2K\rerror',
             '\x1B[2K\r${p.join('test', 'example_test.dart')} 4  main\n',
-            '\x1B[2K\rFailing Tests:\n'
-                '\x1B[2K\r - '
-                '${p.join('test', 'app', 'view', 'app_test.dart')} \n'
-                '''\x1B[2K\r \t- [FAILED] CounterCubit emits [1] when increment is called\n''',
+            '''
+\x1B[2K\rFailing Tests:
+\x1B[2K\r - ${p.join('test', 'app', 'view', 'app_test.dart')}\x20
+\x1B[2K\r \t- [FAILED] CounterCubit emits [1] when increment is called
+''',
           ]),
         );
       });
@@ -2644,13 +2653,14 @@ void main() {
         expect(
           stderrLogs,
           containsAll([
-            '\x1B[2K\rFailed to load "test/.test_optimizer.dart":\n'
-                "test/src/my_package_test.dart:8:18: Error: No named parameter with the name 'thing'.\n"
-                '    expect(Thing(thing: true), isNull);\n'
-                '                 ^^^^^\n'
-                "lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments don't match.\n"
-                '  const Thing();\n'
-                '        ^^^^^',
+            '''
+\x1B[2K\rFailed to load "test/.test_optimizer.dart":
+test/src/my_package_test.dart:8:18: Error: No named parameter with the name 'thing'.
+    expect(Thing(thing: true), isNull);
+                 ^^^^^
+lib/compilation_error.dart:2:9: Context: Found this candidate, but the arguments don't match.
+  const Thing();
+        ^^^^^''',
           ]),
         );
       });
@@ -3300,8 +3310,7 @@ void main() {
         expect(
           stdoutLogs,
           unorderedEquals([
-            'Running "flutter test" in '
-                '. ...\n',
+            'Running "flutter test" in . ...\n',
             contains('All tests passed!'),
             '''Running "flutter test" in $relativePathPrefix$nestedRelativePath ...\n''',
             contains('All tests passed!'),
@@ -3791,10 +3800,11 @@ void main() {
           equals([
             '\x1B[2K\rerror',
             '\x1B[2K\r${p.join('test', 'example_test.dart')} 4  main\n',
-            '\x1B[2K\rFailing Tests:\n'
-                '\x1B[2K\r - '
-                '${p.join('test', 'app', 'view', 'app_test.dart')} \n'
-                '''\x1B[2K\r \t- [FAILED] CounterCubit emits [1] when increment is called\n''',
+            '''
+\x1B[2K\rFailing Tests:
+\x1B[2K\r - ${p.join('test', 'app', 'view', 'app_test.dart')}\x20
+\x1B[2K\r \t- [FAILED] CounterCubit emits [1] when increment is called
+''',
           ]),
         );
       });

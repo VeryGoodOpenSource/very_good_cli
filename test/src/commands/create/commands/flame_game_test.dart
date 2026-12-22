@@ -1,6 +1,3 @@
-// Expected usage of the game will need to be adjacent strings due to format.
-// ignore_for_file: lines_longer_than_80_chars, no_adjacent_strings_in_list
-
 import 'dart:io';
 
 import 'package:args/args.dart';
@@ -29,26 +26,27 @@ class _FakeDirectoryGeneratorTarget extends Fake
     implements DirectoryGeneratorTarget;
 
 final expectedUsage = [
-  'Generate a Very Good Flame game.\n'
-      '\n'
-      'Usage: very_good create flame_game <project-name> [arguments]\n'
-      '-h, --help                       Print this usage information.\n'
-      '-o, --output-directory           The desired output directory when creating a new project.\n'
-      '    --description                The description for this new project.\n'
-      '                                 (defaults to "A Very Good Project created by Very Good CLI.")\n'
-      '    --org-name                   The organization for this new project.\n'
-      '                                 (defaults to "com.example.verygoodcore")\n'
-      '    --publishable                Whether the generated project is intended to be published.\n'
-      '    --[no-]workspace             Whether the generated project should be added to the closest parent Pub workspace and resolve its dependencies from it.\n'
-      '    --platforms                  The platforms supported by the game. By default, all platforms are enabled. Example: --platforms=android,ios\n'
-      '\n'
-      '          [android] (default)    The game supports the Android platform.\n'
-      '          [ios] (default)        The game supports the iOS platform.\n'
-      '          [web] (default)        The game supports the Web platform.\n'
-      '          [macos] (default)      The game supports the macOS platform.\n'
-      '          [windows] (default)    The game supports the Windows platform.\n'
-      '\n'
-      'Run "very_good help" to see global options.',
+  '''
+Generate a Very Good Flame game.
+
+Usage: very_good create flame_game <project-name> [arguments]
+-h, --help                       Print this usage information.
+-o, --output-directory           The desired output directory when creating a new project.
+    --description                The description for this new project.
+                                 (defaults to "A Very Good Project created by Very Good CLI.")
+    --org-name                   The organization for this new project.
+                                 (defaults to "com.example.verygoodcore")
+    --publishable                Whether the generated project is intended to be published.
+    --[no-]workspace             Whether the generated project should be added to the closest parent Pub workspace and resolve its dependencies from it.
+    --platforms                  The platforms supported by the game. By default, all platforms are enabled. Example: --platforms=android,ios
+
+          [android] (default)    The game supports the Android platform.
+          [ios] (default)        The game supports the iOS platform.
+          [web] (default)        The game supports the Web platform.
+          [macos] (default)      The game supports the macOS platform.
+          [windows] (default)    The game supports the Windows platform.
+
+Run "very_good help" to see global options.''',
 ];
 
 const pubspec = '''

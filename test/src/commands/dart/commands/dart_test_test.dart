@@ -1,7 +1,3 @@
-// Expected usage of the plugin will need to be adjacent strings due to format
-// and also be longer than 80 chars.
-// ignore_for_file: no_adjacent_strings_in_list, lines_longer_than_80_chars
-
 import 'dart:io';
 
 import 'package:args/args.dart';
@@ -22,48 +18,49 @@ class _MockArgResults extends Mock implements ArgResults;
 class _MockDartTestCommand extends Mock implements DartTestCommandCall;
 
 const expectedTestUsage = [
-  'Run tests in a Dart project.\n'
-      '\n'
-      'Usage: very_good dart test [arguments]\n'
-      '-h, --help                                   Print this usage information.\n'
-      '    --coverage                               Whether to collect coverage information.\n'
-      '-r, --recursive                              Run tests recursively for all nested packages.\n'
-      '    --workspace                              Run tests for every package of the Pub workspace.\n'
-      '    --reporter                               How to print the test results.\n'
-      '\n'
-      '          [compact] (default)                A single line, updated continuously.\n'
-      '          [failures-only]                    Only the failing tests, with no output for the passing ones.\n'
-      '\n'
-      '    --package-concurrency                    The number of packages tested at the same time, with --workspace or --recursive.\n'
-      '                                             (defaults to "1")\n'
-      '    --ignore                                 Exclude packages from testing, with --workspace or --recursive.\n'
-      '    --[no-]optimization                      Whether to apply optimizations for test performance.\n'
-      '                                             Automatically disabled when --platform is specified.\n'
-      '                                             Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.\n'
-      '                                             (defaults to on)\n'
-      "    --exclude-optimization=<glob>            A glob which will be used to exclude matching test files from the optimized bundle (e.g. 'test/integration'). Excluded files still run, as their own test suites. Can be passed multiple times.\n"
-      '-j, --concurrency                            The number of concurrent test suites run. With optimization on, the tests are also split into this many bundles. Automatically set to 1 when --platform is specified.\n'
-      '                                             (defaults to "4")\n'
-      '-t, --tags                                   Run only tests associated with the specified tags.\n'
-      "    --exclude-coverage                       One or more space-separated globs, relative to the package root, which will be used to exclude files that match from the coverage (e.g. '**/*.g.dart **/*.freezed.dart').\n"
-      '-x, --exclude-tags                           Run only tests that do not have the specified tags.\n'
-      '    --min-coverage                           Whether to enforce a minimum coverage percentage. Implicitly enables coverage collection when used alone.\n'
-      '    --show-uncovered                         Whether to show uncovered lines when coverage is below 100%. Requires --coverage or --min-coverage to be set, or implicitly enables coverage collection when used alone.\n'
-      '    --collect-coverage-from=<imports|all>    Whether to collect coverage from imported files only or all files.\n'
-      '                                             [imports (default), all]\n'
-      '    --test-randomize-ordering-seed           The seed to randomize the execution order of test cases within test files.\n'
-      '    --fail-fast                              Stop running tests after the first failure.\n'
-      '    --force-ansi                             Whether to force ansi output. If not specified, it will maintain the default behavior based on stdout and stderr.\n'
-      '    --report-on=<lib/>                       Optional file paths to report coverage information to. This should be paths relative to the current working directory. Can be passed multiple times.\n'
-      '    --platform=<chrome|vm>                   The platform to run tests on. \n'
-      '    --run-skipped                            Run skipped tests instead of skipping them.\n'
-      '    --[no-]check-ignore                      Whether to check for and respect coverage ignore comments (e.g. // coverage:ignore-line).\n'
-      '                                             (defaults to on)\n'
-      '    --file-reporter=<name:path>              Enable an additional reporter writing test results to a file. Should be in the form <name>:<path> (e.g. "json:reports/tests.json").\n'
-      '    --shard-index=<index>                    The 1-based index of the shard to run. Must be used together with --total-shards. Requires optimization to be enabled. When omitted, no sharding is applied.\n'
-      '    --total-shards=<count>                   Split the test suite into this many shards and run only the one selected by --shard-index. Useful to parallelize tests across multiple CI runners. When omitted, no sharding is applied.\n'
-      '\n'
-      'Run "very_good help" to see global options.',
+  '''
+Run tests in a Dart project.
+
+Usage: very_good dart test [arguments]
+-h, --help                                   Print this usage information.
+    --coverage                               Whether to collect coverage information.
+-r, --recursive                              Run tests recursively for all nested packages.
+    --workspace                              Run tests for every package of the Pub workspace.
+    --reporter                               How to print the test results.
+
+          [compact] (default)                A single line, updated continuously.
+          [failures-only]                    Only the failing tests, with no output for the passing ones.
+
+    --package-concurrency                    The number of packages tested at the same time, with --workspace or --recursive.
+                                             (defaults to "1")
+    --ignore                                 Exclude packages from testing, with --workspace or --recursive.
+    --[no-]optimization                      Whether to apply optimizations for test performance.
+                                             Automatically disabled when --platform is specified.
+                                             Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.
+                                             (defaults to on)
+    --exclude-optimization=<glob>            A glob which will be used to exclude matching test files from the optimized bundle (e.g. 'test/integration'). Excluded files still run, as their own test suites. Can be passed multiple times.
+-j, --concurrency                            The number of concurrent test suites run. With optimization on, the tests are also split into this many bundles. Automatically set to 1 when --platform is specified.
+                                             (defaults to "4")
+-t, --tags                                   Run only tests associated with the specified tags.
+    --exclude-coverage                       One or more space-separated globs, relative to the package root, which will be used to exclude files that match from the coverage (e.g. '**/*.g.dart **/*.freezed.dart').
+-x, --exclude-tags                           Run only tests that do not have the specified tags.
+    --min-coverage                           Whether to enforce a minimum coverage percentage. Implicitly enables coverage collection when used alone.
+    --show-uncovered                         Whether to show uncovered lines when coverage is below 100%. Requires --coverage or --min-coverage to be set, or implicitly enables coverage collection when used alone.
+    --collect-coverage-from=<imports|all>    Whether to collect coverage from imported files only or all files.
+                                             [imports (default), all]
+    --test-randomize-ordering-seed           The seed to randomize the execution order of test cases within test files.
+    --fail-fast                              Stop running tests after the first failure.
+    --force-ansi                             Whether to force ansi output. If not specified, it will maintain the default behavior based on stdout and stderr.
+    --report-on=<lib/>                       Optional file paths to report coverage information to. This should be paths relative to the current working directory. Can be passed multiple times.
+    --platform=<chrome|vm>                   The platform to run tests on.\x20
+    --run-skipped                            Run skipped tests instead of skipping them.
+    --[no-]check-ignore                      Whether to check for and respect coverage ignore comments (e.g. // coverage:ignore-line).
+                                             (defaults to on)
+    --file-reporter=<name:path>              Enable an additional reporter writing test results to a file. Should be in the form <name>:<path> (e.g. "json:reports/tests.json").
+    --shard-index=<index>                    The 1-based index of the shard to run. Must be used together with --total-shards. Requires optimization to be enabled. When omitted, no sharding is applied.
+    --total-shards=<count>                   Split the test suite into this many shards and run only the one selected by --shard-index. Useful to parallelize tests across multiple CI runners. When omitted, no sharding is applied.
+
+Run "very_good help" to see global options.''',
 ];
 
 abstract class DartTestCommandCall {
