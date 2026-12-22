@@ -26,12 +26,20 @@ Usage: very_good dart test [arguments]
     --coverage                               Whether to collect coverage information.
 -r, --recursive                              Run tests recursively for all nested packages.
     --workspace                              Run tests for every package of the Pub workspace.
+    --reporter                               How to print the test results.
+
+          [compact] (default)                A single line, updated continuously.
+          [failures-only]                    Only the failing tests, with no output for the passing ones.
+
+    --package-concurrency                    The number of packages tested at the same time, with --workspace or --recursive.
+                                             (defaults to "1")
+    --ignore                                 Exclude packages from testing, with --workspace or --recursive.
     --[no-]optimization                      Whether to apply optimizations for test performance.
                                              Automatically disabled when --platform is specified.
                                              Add the `skip_very_good_optimization` tag to specific test files to disable them individually, or use --exclude-optimization to exclude them by path.
                                              (defaults to on)
     --exclude-optimization=<glob>            A glob which will be used to exclude matching test files from the optimized bundle (e.g. 'test/integration'). Excluded files still run, as their own test suites. Can be passed multiple times.
--j, --concurrency                            The number of concurrent test suites run. Automatically set to 1 when --platform is specified.
+-j, --concurrency                            The number of concurrent test suites run. With optimization on, the tests are also split into this many bundles. Automatically set to 1 when --platform is specified.
                                              (defaults to "4")
 -t, --tags                                   Run only tests associated with the specified tags.
     --exclude-coverage                       One or more space-separated globs, relative to the package root, which will be used to exclude files that match from the coverage (e.g. '**/*.g.dart **/*.freezed.dart').
@@ -60,6 +68,7 @@ abstract class DartTestCommandCall {
     String cwd = '.',
     bool recursive = false,
     bool workspace = false,
+    Set<String> ignore = const {},
     bool checkIgnore = true,
     bool showUncovered = false,
     bool collectCoverage = false,
@@ -77,6 +86,9 @@ abstract class DartTestCommandCall {
     List<String>? reportOn,
     int? shardIndex,
     int? totalShards,
+    int bundleCount,
+    TestReporter reporter,
+    int packageConcurrency,
   });
 }
 
@@ -94,6 +106,8 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(CoverageCollectionMode.imports);
+      registerFallbackValue(TestReporter.compact);
+      registerFallbackValue(<String>{});
     });
 
     setUp(() {
@@ -111,6 +125,7 @@ void main() {
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           checkIgnore: any(named: 'checkIgnore'),
           showUncovered: any(named: 'showUncovered'),
           collectCoverage: any(named: 'collectCoverage'),
@@ -128,11 +143,16 @@ void main() {
           reportOn: any(named: 'reportOn'),
           shardIndex: any(named: 'shardIndex'),
           totalShards: any(named: 'totalShards'),
+          bundleCount: any(named: 'bundleCount'),
+          reporter: any(named: 'reporter'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).thenAnswer((_) async => [0]);
       when<dynamic>(() => argResults['concurrency']).thenReturn(concurrency);
       when<dynamic>(() => argResults['recursive']).thenReturn(false);
       when<dynamic>(() => argResults['workspace']).thenReturn(false);
+      when<dynamic>(() => argResults['package-concurrency']).thenReturn('1');
+      when<dynamic>(() => argResults['ignore']).thenReturn(<String>[]);
       when<dynamic>(() => argResults['coverage']).thenReturn(false);
       when<dynamic>(() => argResults['check-ignore']).thenReturn(true);
       when<dynamic>(() => argResults['show-uncovered']).thenReturn(false);
@@ -212,11 +232,14 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: defaultArguments,
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -228,9 +251,11 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verifyNever(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           checkIgnore: any(named: 'checkIgnore'),
           showUncovered: any(named: 'showUncovered'),
           collectCoverage: any(named: 'collectCoverage'),
@@ -245,6 +270,8 @@ void main() {
           stderr: any(named: 'stderr'),
           forceAnsi: any(named: 'forceAnsi'),
           reportOn: any(named: 'reportOn'),
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       );
     });
@@ -252,9 +279,11 @@ void main() {
     test('exits with 70 when tests do not pass', () async {
       when(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -266,6 +295,8 @@ void main() {
           stdout: any(named: 'stdout'),
           stderr: any(named: 'stderr'),
           checkIgnore: any(named: 'checkIgnore'),
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).thenAnswer(
         (_) async => [ExitCode.success.code, ExitCode.unavailable.code],
@@ -280,7 +311,77 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           workspace: true,
+          optimizePerformance: true,
+          arguments: defaultArguments,
+          logger: logger,
+          stdout: logger.write,
+          stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: 1,
+        ),
+      ).called(1);
+    });
+
+    test('passes --package-concurrency', () async {
+      when<dynamic>(() => argResults['workspace']).thenReturn(true);
+      when<dynamic>(() => argResults['package-concurrency']).thenReturn('3');
+      await testCommand.run();
+      verify(
+        () => dartTest(
+          reporter: any(named: 'reporter'),
+          bundleCount: any(named: 'bundleCount'),
+          workspace: true,
+          optimizePerformance: true,
+          arguments: defaultArguments,
+          logger: logger,
+          stdout: logger.write,
+          stderr: logger.err,
+          packageConcurrency: 3,
+        ),
+      ).called(1);
+    });
+
+    test('prints only the failures with --reporter failures-only', () async {
+      when<dynamic>(() => argResults['reporter']).thenReturn('failures-only');
+      final result = await testCommand.run();
+      expect(result, equals(ExitCode.success.code));
+      verify(
+        () => dartTest(
+          packageConcurrency: any(named: 'packageConcurrency'),
+          bundleCount: any(named: 'bundleCount'),
+          reporter: TestReporter.failuresOnly,
+          optimizePerformance: true,
+          arguments: defaultArguments,
+          logger: logger,
+          stdout: logger.write,
+          stderr: logger.err,
+        ),
+      ).called(1);
+    });
+
+    test('exits with usage code for --ignore alone', () async {
+      when<dynamic>(() => argResults['ignore']).thenReturn(['first']);
+      final result = await testCommand.run();
+      expect(result, equals(ExitCode.usage.code));
+      verify(() => logger.err('--ignore needs --recursive or --workspace.'))
+          .called(1);
+    });
+
+    test('passes --ignore', () async {
+      when<dynamic>(() => argResults['workspace']).thenReturn(true);
+      when<dynamic>(() => argResults['ignore'])
+          .thenReturn(['first', 'packages/second']);
+      final result = await testCommand.run();
+      expect(result, equals(ExitCode.success.code));
+      verify(
+        () => dartTest(
+          reporter: any(named: 'reporter'),
+          packageConcurrency: any(named: 'packageConcurrency'),
+          bundleCount: any(named: 'bundleCount'),
+          workspace: true,
+          ignore: {'first', 'packages/second'},
           optimizePerformance: true,
           arguments: defaultArguments,
           logger: logger,
@@ -323,12 +424,15 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           recursive: true,
           optimizePerformance: true,
           arguments: defaultArguments,
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -339,11 +443,31 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
+          packageConcurrency: any(named: 'packageConcurrency'),
           arguments: ['-j', '1'],
           optimizePerformance: true,
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: 1,
+        ),
+      ).called(1);
+    });
+
+    test('splits the optimized tests into one bundle per -j', () async {
+      final result = await testCommand.run();
+      expect(result, equals(ExitCode.success.code));
+      verify(
+        () => dartTest(
+          reporter: any(named: 'reporter'),
+          optimizePerformance: true,
+          arguments: defaultArguments,
+          logger: logger,
+          stdout: logger.write,
+          stderr: logger.err,
+          bundleCount: 4,
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -354,10 +478,13 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           arguments: defaultArguments,
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -368,11 +495,14 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: ['--fail-fast', ...defaultArguments],
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -383,10 +513,13 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           arguments: ['--platform', 'chrome', '-j', '1'],
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -397,10 +530,13 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           arguments: ['--platform', 'chrome', '-j', '1'],
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -412,10 +548,13 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           arguments: ['--platform', 'chrome', '-j', '1'],
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -427,12 +566,15 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           arguments: defaultArguments,
           optimizePerformance: true,
           randomSeed: any(named: 'randomSeed', that: isNotEmpty),
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -447,12 +589,15 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             arguments: defaultArguments,
             randomSeed: randomSeed,
             optimizePerformance: true,
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       },
@@ -464,12 +609,15 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           collectCoverage: true,
           optimizePerformance: true,
           arguments: defaultArguments,
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -480,11 +628,14 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: ['-t', 'test-tag', ...defaultArguments],
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -495,11 +646,14 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: ['-x', 'test-tag', ...defaultArguments],
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -511,6 +665,7 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           collectCoverage: true,
           arguments: defaultArguments,
@@ -518,6 +673,8 @@ void main() {
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -530,6 +687,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             collectCoverage: true,
             arguments: defaultArguments,
@@ -537,6 +695,8 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       },
@@ -552,6 +712,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             collectCoverage: true,
             arguments: defaultArguments,
@@ -560,6 +721,8 @@ void main() {
             stdout: logger.write,
             stderr: logger.err,
             reportOn: ['routes'],
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       },
@@ -575,6 +738,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             collectCoverage: true,
             arguments: defaultArguments,
@@ -583,6 +747,8 @@ void main() {
             stdout: logger.write,
             stderr: logger.err,
             reportOn: ['lib', 'test'],
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       },
@@ -598,6 +764,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             collectCoverage: true,
             arguments: defaultArguments,
@@ -606,6 +773,8 @@ void main() {
             stdout: logger.write,
             stderr: logger.err,
             reportOn: ['lib', 'test'],
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       },
@@ -617,9 +786,11 @@ void main() {
       const exception = MinCoverageNotMet(0, minCoverage: 100);
       when(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -631,12 +802,15 @@ void main() {
           stdout: any(named: 'stdout'),
           stderr: any(named: 'stderr'),
           checkIgnore: any(named: 'checkIgnore'),
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).thenThrow(exception);
       final result = await testCommand.run();
       expect(result, equals(ExitCode.software.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           collectCoverage: true,
           arguments: defaultArguments,
@@ -644,6 +818,8 @@ void main() {
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
       verify(
@@ -665,9 +841,11 @@ void main() {
       );
       when(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -679,6 +857,8 @@ void main() {
           stdout: any(named: 'stdout'),
           stderr: any(named: 'stderr'),
           checkIgnore: any(named: 'checkIgnore'),
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).thenThrow(exception);
       final result = await testCommand.run();
@@ -698,9 +878,11 @@ void main() {
       const exception = MinCoverageNotMet(99.999995, minCoverage: 100);
       when(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -712,12 +894,15 @@ void main() {
           stdout: any(named: 'stdout'),
           stderr: any(named: 'stderr'),
           checkIgnore: any(named: 'checkIgnore'),
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).thenThrow(exception);
       final result = await testCommand.run();
       expect(result, equals(ExitCode.software.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           collectCoverage: true,
           arguments: defaultArguments,
@@ -725,6 +910,8 @@ void main() {
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
       verify(
@@ -744,6 +931,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             collectCoverage: true,
             excludeFromCoverage: '*.g.dart',
@@ -751,6 +939,8 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       },
@@ -764,6 +954,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             collectCoverage: true,
             showUncovered: true,
@@ -771,6 +962,8 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       },
@@ -780,9 +973,11 @@ void main() {
       final exception = Exception('oops');
       when(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           cwd: any(named: 'cwd'),
           recursive: any(named: 'recursive'),
           workspace: any(named: 'workspace'),
+          ignore: any(named: 'ignore'),
           collectCoverage: any(named: 'collectCoverage'),
           optimizePerformance: any(named: 'optimizePerformance'),
           excludeOptimization: any(named: 'excludeOptimization'),
@@ -794,17 +989,22 @@ void main() {
           stdout: any(named: 'stdout'),
           stderr: any(named: 'stderr'),
           checkIgnore: any(named: 'checkIgnore'),
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).thenThrow(exception);
       final result = await testCommand.run();
       expect(result, equals(ExitCode.unavailable.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: defaultArguments,
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
       verify(() => logger.err('$exception')).called(1);
@@ -816,9 +1016,11 @@ void main() {
         const exception = InvalidOptimizationGlob('bad glob');
         when(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             cwd: any(named: 'cwd'),
             recursive: any(named: 'recursive'),
             workspace: any(named: 'workspace'),
+            ignore: any(named: 'ignore'),
             collectCoverage: any(named: 'collectCoverage'),
             optimizePerformance: any(named: 'optimizePerformance'),
             excludeOptimization: any(named: 'excludeOptimization'),
@@ -830,6 +1032,8 @@ void main() {
             stdout: any(named: 'stdout'),
             stderr: any(named: 'stderr'),
             checkIgnore: any(named: 'checkIgnore'),
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).thenThrow(exception);
 
@@ -846,12 +1050,15 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: [...defaultArguments],
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
           forceAnsi: true,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -867,10 +1074,13 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             arguments: [...defaultArguments, ...rest],
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       },
@@ -898,12 +1108,15 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           recursive: true,
           optimizePerformance: true,
           arguments: [...defaultArguments, '--track-wdiget-creation'],
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -919,11 +1132,14 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             optimizePerformance: true,
             arguments: [...defaultArguments, ...rest],
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       },
@@ -935,11 +1151,14 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: ['--run-skipped', ...defaultArguments],
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -950,12 +1169,15 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: defaultArguments,
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
           checkIgnore: false,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -967,6 +1189,7 @@ void main() {
       expect(result, equals(ExitCode.success.code));
       verify(
         () => dartTest(
+          reporter: any(named: 'reporter'),
           optimizePerformance: true,
           arguments: [
             ...defaultArguments,
@@ -975,6 +1198,8 @@ void main() {
           logger: logger,
           stdout: logger.write,
           stderr: logger.err,
+          bundleCount: any(named: 'bundleCount'),
+          packageConcurrency: any(named: 'packageConcurrency'),
         ),
       ).called(1);
     });
@@ -993,6 +1218,7 @@ void main() {
         expect(result, equals(ExitCode.success.code));
         verify(
           () => dartTest(
+            reporter: any(named: 'reporter'),
             shardIndex: 2,
             totalShards: 3,
             optimizePerformance: true,
@@ -1000,6 +1226,8 @@ void main() {
             logger: logger,
             stdout: logger.write,
             stderr: logger.err,
+            bundleCount: any(named: 'bundleCount'),
+            packageConcurrency: any(named: 'packageConcurrency'),
           ),
         ).called(1);
       });
@@ -1087,6 +1315,7 @@ void main() {
           expect(result, equals(ExitCode.success.code));
           verify(
             () => dartTest(
+              reporter: any(named: 'reporter'),
               shardIndex: 1,
               totalShards: 3,
               optimizePerformance: true,
@@ -1094,6 +1323,8 @@ void main() {
               logger: logger,
               stdout: logger.write,
               stderr: logger.err,
+              bundleCount: any(named: 'bundleCount'),
+              packageConcurrency: any(named: 'packageConcurrency'),
             ),
           ).called(1);
         },

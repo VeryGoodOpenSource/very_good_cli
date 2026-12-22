@@ -225,6 +225,7 @@ typedef DartTestCommandCall = Future<List<int>> Function({
   String cwd,
   bool recursive,
   bool workspace,
+  Set<String> ignore,
   bool collectCoverage,
   bool optimizePerformance,
   List<String>? excludeOptimization,
@@ -241,6 +242,9 @@ typedef DartTestCommandCall = Future<List<int>> Function({
   bool checkIgnore,
   int? shardIndex,
   int? totalShards,
+  int bundleCount,
+  TestReporter reporter,
+  int packageConcurrency,
 });
 
 /// {@template dart_test_command}
@@ -270,6 +274,27 @@ class DartTestCommand({
         help: 'Run tests for every package of the Pub workspace.',
         negatable: false,
       )
+      ..addOption(
+        'reporter',
+        defaultsTo: TestReporter.compact.cliName,
+        allowed: [for (final reporter in TestReporter.values) reporter.cliName],
+        allowedHelp: {
+          for (final reporter in TestReporter.values)
+            reporter.cliName: reporter.description,
+        },
+        help: 'How to print the test results.',
+      )
+      ..addOption(
+        'package-concurrency',
+        defaultsTo: '1',
+        help:
+            'The number of packages tested at the same time, with '
+            '--workspace or --recursive.',
+      )
+      ..addMultiOption(
+        'ignore',
+        help: 'Exclude packages from testing, with --workspace or --recursive.',
+      )
       ..addFlag(
         'optimization',
         defaultsTo: true,
@@ -295,7 +320,8 @@ class DartTestCommand({
         abbr: 'j',
         defaultsTo: '4',
         help:
-            'The number of concurrent test suites run. '
+            'The number of concurrent test suites run. With optimization on, '
+            'the tests are also split into this many bundles. '
             'Automatically set to 1 when --platform is specified.',
       )
       ..addOption(
@@ -422,12 +448,17 @@ class DartTestCommand({
     final targetPath = path.normalize(Directory.current.absolute.path);
     final recursive = _argResults['recursive'] as bool;
     final workspace = _argResults['workspace'] as bool;
+    final reporter = TestReporter.parse(_argResults['reporter'] as String?);
+    final rawPackageConcurrency = _argResults['package-concurrency'] as String;
+    final ignore = (_argResults['ignore'] as List<String>).toSet();
 
     final targetError = TestCLIRunner.validateTarget(
       targetPath: targetPath,
       recursive: recursive,
       workspace: workspace,
+      ignore: ignore,
       rest: _argResults.rest,
+      rawPackageConcurrency: rawPackageConcurrency,
       testType: TestRunType.dart,
       logger: _logger,
     );
@@ -453,13 +484,23 @@ class DartTestCommand({
       return ExitCode.usage.code;
     }
 
-    return await _runTests(options, recursive: recursive, workspace: workspace);
+    return await _runTests(
+      options,
+      recursive: recursive,
+      workspace: workspace,
+      reporter: reporter,
+      packageConcurrency: int.parse(rawPackageConcurrency),
+      ignore: ignore,
+    );
   }
 
   Future<int> _runTests(
     DartTestOptions options, {
     required bool recursive,
     required bool workspace,
+    required TestReporter reporter,
+    required int packageConcurrency,
+    required Set<String> ignore,
   }) {
     return TestCLIRunner.exitCodeOf(
       () => _dartTest(
@@ -467,6 +508,7 @@ class DartTestCommand({
         excludeOptimization: options.excludeOptimization,
         recursive: recursive,
         workspace: workspace,
+        ignore: ignore,
         logger: _logger,
         stdout: _logger.write,
         stderr: _logger.err,
@@ -482,6 +524,9 @@ class DartTestCommand({
         checkIgnore: options.checkIgnore,
         shardIndex: int.tryParse(options.shardIndex ?? ''),
         totalShards: int.tryParse(options.totalShards ?? ''),
+        bundleCount: int.tryParse(options.concurrency) ?? 1,
+        reporter: reporter,
+        packageConcurrency: packageConcurrency,
       ),
       logger: _logger,
     );

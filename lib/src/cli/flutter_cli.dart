@@ -168,6 +168,9 @@ class Flutter {
     List<String>? reportOn,
     int? shardIndex,
     int? totalShards,
+    int bundleCount = 1,
+    TestReporter reporter = TestReporter.compact,
+    int packageConcurrency = 1,
   }) {
     return TestCLIRunner.test(
       logger: logger,
@@ -182,6 +185,7 @@ class Flutter {
         buildGenerator: buildGenerator,
         shardIndex: shardIndex,
         totalShards: totalShards,
+        bundleCount: bundleCount,
       ),
       ignore: ignore,
       minCoverage: minCoverage,
@@ -194,6 +198,8 @@ class Flutter {
       stdout: stdout,
       stderr: stderr,
       reportOn: reportOn,
+      reporter: reporter,
+      packageConcurrency: packageConcurrency,
     );
   }
 }
@@ -240,17 +246,26 @@ Future<List<T>> _runCommand<T>({
     return [await cmd(cwd)];
   }
 
+  return await _runSequentially(
+    _pubspecDirectories(cwd: cwd, excludes: ignore.excludes),
+    cmd: cmd,
+  );
+}
+
+/// The directories below [cwd] with a `pubspec.yaml`, except the ones
+/// [excludes] leaves out.
+List<String> _pubspecDirectories({
+  required String cwd,
+  required bool Function(FileSystemEntity pubspec) excludes,
+}) {
   final pubspecs = _Cmd.sortedPubspecs(
-    where: (entity) => !ignore.excludes(entity) && _isPubspec(entity),
+    where: (entity) => !excludes(entity) && _isPubspec(entity),
     cwd: cwd,
   );
 
   if (pubspecs.isEmpty) throw PubspecNotFound();
 
-  return await _runSequentially(
-    pubspecs.map((pubspec) => pubspec.parent.path),
-    cmd: cmd,
-  );
+  return [for (final pubspec in pubspecs) pubspec.parent.path];
 }
 
 Future<List<T>> _runSequentially<T>(

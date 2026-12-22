@@ -283,7 +283,20 @@ abstract class CreateSubCommand({
       return ExitCode.cantCreate.code;
     }
 
-    await template.onGenerateComplete(logger, outputDirectory);
+    try {
+      await template.onGenerateComplete(logger, outputDirectory);
+    } on ProcessException catch (exception) {
+      logger.err(
+        'Project files were generated in ${outputDirectory.path}, but '
+        'post-generation setup did not complete:\n'
+        '${exception.message}\n'
+        'Fix the problem above, then re-run the failed setup step '
+        '(for example "pub get") in ${outputDirectory.path} to finish '
+        'setting up the project. Any remaining setup steps (such as '
+        '"dart fix --apply") were skipped.',
+      );
+      return ExitCode.software.code;
+    }
 
     return ExitCode.success.code;
   }

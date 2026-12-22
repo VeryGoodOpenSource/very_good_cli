@@ -55,6 +55,7 @@ void main() {
         'coverage': true,
         'recursive': true,
         'workspace': true,
+        'ignore': ['example', 'packages/legacy_*'],
         'optimization': true,
         'exclude_optimization': ['test/integration/**', 'test/e2e/**'],
         'concurrency': 8,
@@ -87,6 +88,10 @@ void main() {
           '--coverage',
           '-r',
           '--workspace',
+          '--ignore',
+          'example',
+          '--ignore',
+          'packages/legacy_*',
           '--optimization',
           '--exclude-optimization',
           'test/integration/**',
@@ -139,6 +144,25 @@ void main() {
       await call({'optimization': false});
 
       expect(verifyRun(runner).args, equals(['test', '--no-optimization']));
+    });
+
+    test('passes --ignore once per package to leave out', () async {
+      await call({
+        'workspace': true,
+        'ignore': ['example', 'packages/legacy_*'],
+      });
+
+      expect(
+        verifyRun(runner).args,
+        equals([
+          'test',
+          '--workspace',
+          '--ignore',
+          'example',
+          '--ignore',
+          'packages/legacy_*',
+        ]),
+      );
     });
 
     group('directory', () {
