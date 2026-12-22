@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.5.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/site-v1.4.0...site-v1.5.0) (2026-12-22)
+
+
+### Features
+
+* **test:** add --ignore to leave packages out of --workspace and --recursive runs ([#1865](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1865)) ([5ccc206](https://github.com/VeryGoodOpenSource/very_good_cli/commit/5ccc206e86a0cb8d2479be5cc4d9d5af79052988))
+* **test:** add --reporter failures-only ([#1863](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1863)) ([f83255d](https://github.com/VeryGoodOpenSource/very_good_cli/commit/f83255df07e3c9e43d4d9f2bd94f330f4bc90fb7))
+
+
+### Bug Fixes
+
+* **test:** stream the output of packages that run at the same time ([#1889](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1889)) ([d547e04](https://github.com/VeryGoodOpenSource/very_good_cli/commit/d547e0430fc8108b31d41b246a4d99532c435343))
+
+
+### Refactors
+
+* delete the comments of the repository ([#1857](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1857)) ([4c8c1fc](https://github.com/VeryGoodOpenSource/very_good_cli/commit/4c8c1fc4eee21b26998a1b779ece78804437d901))
+
+
+### Miscellaneous Chores
+
+* **deps-dev:** bump @types/react from 19.3.3 to 19.3.4 in /site ([#1897](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1897)) ([f672b43](https://github.com/VeryGoodOpenSource/very_good_cli/commit/f672b43dfb6ba12de96d75cc0cb777ad49548723))
+* **deps-dev:** bump eslint from 10.16.0 to 10.17.0 in /site ([#1895](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1895)) ([b967631](https://github.com/VeryGoodOpenSource/very_good_cli/commit/b967631a7a9994cbdf6a0b345725ffbdfc1b4802))
+* **deps-dev:** bump eslint-plugin-jest in /site ([#1876](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1876)) ([1f199df](https://github.com/VeryGoodOpenSource/very_good_cli/commit/1f199df451c53acf3d00d5af27f17d6c56023b23))
+* **deps-dev:** bump eslint-plugin-jest in /site ([#1894](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1894)) ([1c500d9](https://github.com/VeryGoodOpenSource/very_good_cli/commit/1c500d90581a358a02e0025005434d1ebeded24f))
+* **deps-dev:** bump prettier from 3.10.2 to 3.10.3 in /site ([#1893](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1893)) ([4066500](https://github.com/VeryGoodOpenSource/very_good_cli/commit/4066500b5e5b5f197774f3b776320da4919835ec))
+* **deps-dev:** bump typescript from 7.0.2 to 7.1.2 in /site ([#1896](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1896)) ([1af66ce](https://github.com/VeryGoodOpenSource/very_good_cli/commit/1af66ceb5d12fdd0a76e9f85ccdf4c1e1555effd))
+
+
+### Docs
+
+* document web-only apps and web builds for the Core template ([#1881](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1881)) ([3c05617](https://github.com/VeryGoodOpenSource/very_good_cli/commit/3c056176b30cec0fde362587dc09bbe459e16306))
+
 ## [1.4.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/site-v1.3.0...site-v1.4.0) (2026-12-07)
 
 
