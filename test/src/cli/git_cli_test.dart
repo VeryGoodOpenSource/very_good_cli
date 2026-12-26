@@ -118,7 +118,7 @@ void main() {
           (_) async => ProcessResult(
             42,
             ExitCode.success.code,
-            'packages/a/lib/a.dart\npackages/b/pubspec.yaml\n',
+            'packages/a/lib/a.dart\x00packages/café/lib/b.dart\x00',
             '',
           ),
         );
@@ -135,13 +135,13 @@ void main() {
 
         expect(
           files,
-          equals(['packages/a/lib/a.dart', 'packages/b/pubspec.yaml']),
+          equals(['packages/a/lib/a.dart', 'packages/café/lib/b.dart']),
         );
         verify(
           () => process.run(
             'git',
-            ['diff', '--name-only', 'origin/main...HEAD'],
-            runInShell: any(named: 'runInShell'),
+            ['diff', '--name-only', '-z', 'origin/main...HEAD'],
+            runInShell: false,
             workingDirectory: 'repo',
           ),
         ).called(1);

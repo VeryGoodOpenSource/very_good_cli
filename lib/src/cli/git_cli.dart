@@ -38,6 +38,8 @@ class Git {
   ///
   /// The three-dot form diffs against the merge base so changes on [base]
   /// since the branch point are excluded.
+  ///
+  /// Uses `-z` so paths with non-ASCII or special characters are not quoted.
   static Future<List<String>> changedFiles({
     required String base,
     required String head,
@@ -46,12 +48,13 @@ class Git {
   }) async {
     final result = await _Cmd.run(
       'git',
-      ['diff', '--name-only', '$base...$head'],
+      ['diff', '--name-only', '-z', '$base...$head'],
+      runInShell: false,
       workingDirectory: cwd,
       logger: logger,
     );
     return (result.stdout as String)
-        .split('\n')
+        .split('\x00')
         .where((line) => line.isNotEmpty)
         .toList();
   }
