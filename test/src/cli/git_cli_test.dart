@@ -8,7 +8,7 @@ class _TestProcess {
   Future<ProcessResult> run(
     String command,
     List<String> args, {
-    bool runInShell = false,
+    bool runInShell = true,
     String? workingDirectory,
   }) {
     throw UnimplementedError();
@@ -103,6 +103,112 @@ void main() {
           }, runProcess: process.run);
         },
       );
+    });
+
+    group('changedFiles', () {
+      test('returns the changed file paths', () async {
+        when(
+          () => process.run(
+            any(),
+            any(),
+            runInShell: any(named: 'runInShell'),
+            workingDirectory: any(named: 'workingDirectory'),
+          ),
+        ).thenAnswer(
+          (_) async => ProcessResult(
+            42,
+            ExitCode.success.code,
+            'packages/a/lib/a.dart\npackages/b/pubspec.yaml\n',
+            '',
+          ),
+        );
+
+        final files = await ProcessOverrides.runZoned(
+          () => Git.changedFiles(
+            base: 'origin/main',
+            head: 'HEAD',
+            cwd: 'repo',
+            logger: logger,
+          ),
+          runProcess: process.run,
+        );
+
+        expect(
+          files,
+          equals(['packages/a/lib/a.dart', 'packages/b/pubspec.yaml']),
+        );
+        verify(
+          () => process.run(
+            'git',
+            ['diff', '--name-only', 'origin/main...HEAD'],
+            runInShell: any(named: 'runInShell'),
+            workingDirectory: 'repo',
+          ),
+        ).called(1);
+      });
+
+      test('returns an empty list when nothing changed', () async {
+        final files = await ProcessOverrides.runZoned(
+          () => Git.changedFiles(
+            base: 'origin/main',
+            head: 'HEAD',
+            cwd: 'repo',
+            logger: logger,
+          ),
+          runProcess: process.run,
+        );
+
+        expect(files, isEmpty);
+      });
+    });
+
+    group('resolveCommit', () {
+      test('returns the commit SHA for a valid ref', () async {
+        when(
+          () => process.run(
+            any(),
+            any(),
+            runInShell: any(named: 'runInShell'),
+            workingDirectory: any(named: 'workingDirectory'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              ProcessResult(42, ExitCode.success.code, 'abc1234\n', ''),
+        );
+
+        final sha = await ProcessOverrides.runZoned(
+          () => Git.resolveCommit('origin/main', cwd: 'repo', logger: logger),
+          runProcess: process.run,
+        );
+
+        expect(sha, equals('abc1234'));
+        verify(
+          () => process.run(
+            'git',
+            ['rev-parse', '--verify', '--quiet', 'origin/main^{commit}'],
+            runInShell: false,
+            workingDirectory: 'repo',
+          ),
+        ).called(1);
+      });
+
+      test('returns null when the ref names no commit', () async {
+        when(
+          () => process.run(
+            any(),
+            any(),
+            runInShell: any(named: 'runInShell'),
+            workingDirectory: any(named: 'workingDirectory'),
+          ),
+        ).thenAnswer((_) async => softwareErrorProcessResult);
+
+        final sha = await ProcessOverrides.runZoned(
+          () => Git.resolveCommit('missing', cwd: 'repo', logger: logger),
+          runProcess: process.run,
+        );
+
+        expect(sha, isNull);
+      });
     });
 
     group('UnreachableGitDependency', () {

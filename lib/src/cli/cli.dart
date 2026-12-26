@@ -87,6 +87,7 @@ class _Cmd {
     List<String> args, {
     required Logger logger,
     bool throwOnError = true,
+    bool runInShell = true,
     String? workingDirectory,
     Duration? timeout,
   }) async {
@@ -95,7 +96,7 @@ class _Cmd {
     final processFuture = runProcess(
       cmd,
       args,
-      runInShell: true,
+      runInShell: runInShell,
       workingDirectory: workingDirectory,
     );
     final ProcessResult result;
